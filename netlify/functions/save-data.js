@@ -1,4 +1,4 @@
-const { uniformarStore } = require("./_store.js");
+const { uniformarStore, guardarBase, checkPassword, normalizarProducto } = require("./_store.js");
 
 exports.handler = async function (event) {
   if (event.httpMethod !== "POST") {
@@ -12,19 +12,8 @@ exports.handler = async function (event) {
     return { statusCode: 400, body: JSON.stringify({ error: "JSON inválido" }) };
   }
 
-  const adminPassword = process.env.ADMIN_PASSWORD;
-  if (!adminPassword) {
-    return {
-      statusCode: 500,
-      body: JSON.stringify({
-        error: "El sitio no tiene configurada la variable ADMIN_PASSWORD en Netlify."
-      })
-    };
-  }
-
-  if (body.password !== adminPassword) {
-    return { statusCode: 401, body: JSON.stringify({ error: "Contraseña incorrecta" }) };
-  }
+  const auth = checkPassword(body);
+  if (!auth.ok) return { statusCode: auth.status, body: JSON.stringify({ error: auth.error }) };
 
   if (!body.config || !Array.isArray(body.products)) {
     return { statusCode: 400, body: JSON.stringify({ error: "Faltan datos (config/products)" }) };
@@ -32,12 +21,12 @@ exports.handler = async function (event) {
 
   try {
     const store = uniformarStore();
-    const payload = { config: body.config, products: body.products, actualizado: new Date().toISOString() };
-    await store.setJSON("store", payload);
+    const productos = body.products.map(normalizarProducto);
+    await guardarBase(store, { config: body.config, productos });
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ok: true, actualizado: payload.actualizado })
+      body: JSON.stringify({ ok: true, actualizado: new Date().toISOString() })
     };
   } catch (err) {
     return {

@@ -1,20 +1,4 @@
-const { uniformarStore } = require("./_store.js");
-
-const DEFAULT_CONFIG = {
-  nombreTienda: "UniformAR",
-  heroTitulo: "UNIFORMAR",
-  heroTagline: "ambos que te cuidan a vos",
-  descripcion: "Ambos y uniformes de salud. Comodidad y estilo para tu día a día.",
-  whatsapp: "5492657296637",
-  instagram: "uniformar_",
-  email: "",
-  ubicacion: "Villa Mercedes, San Luis",
-  mensajeEnvios: "Retiro en Villa Mercedes o envíos a todo el país.",
-  colorPrimario: "#05396C",
-  colorAcento: "#00AEEF",
-  logoDataUrl: "",
-  mostrarPrecios: true
-};
+const { uniformarStore, cargarBase } = require("./_store.js");
 
 exports.handler = async function (event) {
   if (event.httpMethod !== "GET") {
@@ -22,10 +6,13 @@ exports.handler = async function (event) {
   }
   try {
     const store = uniformarStore();
-    const data = await store.get("store", { type: "json" });
-    const payload = data || { config: DEFAULT_CONFIG, products: [] };
-    payload.config = { ...DEFAULT_CONFIG, ...(payload.config || {}) };
-    if (!payload.products) payload.products = [];
+    const { config, productos, movimientos, ventas } = await cargarBase(store);
+    const payload = {
+      config,
+      products: productos, // se mantiene el nombre "products" para no romper la tienda pública
+      movimientos,
+      ventas
+    };
     return {
       statusCode: 200,
       headers: {

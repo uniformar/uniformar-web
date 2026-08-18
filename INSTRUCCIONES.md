@@ -97,7 +97,36 @@ Si dice que falló, casi siempre se soluciona así:
 
 Entrá a: `https://tu-sitio.netlify.app/admin.html`
 
+El panel ahora tiene 5 pestañas arriba: **Panel, Ventas, Stock, Productos, Tienda**.
+La primera vez que entres después de esta actualización, tus productos, fotos
+y configuración actuales se migran solos a la nueva estructura — no tenés que
+hacer nada ni volver a cargar nada.
+
 1. Ingresá la contraseña que configuraste (`ADMIN_PASSWORD`).
+
+### 3.0 Pestaña "Panel" (dashboard)
+Apenas entrás ves: ventas del mes, cantidad de ventas, productos vendidos,
+ganancia estimada, gastado en compras, stock bajo y sin stock, además de las
+alertas de stock y los últimos movimientos. Es la foto rápida del negocio.
+
+### 3.0.1 Pestaña "Ventas" — cargar una venta en menos de 30 segundos
+Elegís el producto, color, talle y cantidad, tocás "+ Agregar" (podés sumar
+varios productos al mismo carrito), completás forma de pago y cliente si
+querés, y tocás "Confirmar venta". El stock se descuenta solo, y queda
+guardada en "Ventas recientes" y en el Panel.
+
+### 3.0.2 Pestaña "Stock" — ajustar sin perder el motivo
+Para cargar una compra a tu proveedor, corregir un error, o dar de baja una
+prenda dañada: elegís producto/color/talle, ponés el stock nuevo y el motivo,
+y guardás. Queda registrado en el historial de movimientos de más abajo, con
+fecha y motivo — nunca cambia en silencio. Ahí también sigue estando el
+reporte de reposición de siempre.
+
+### 3.0.3 Pestaña "Productos" y "Tienda"
+Son las mismas secciones de antes (importar CSV, alta/edición de productos,
+apariencia y datos de contacto), solo que ahora agrupadas en pestañas.
+Cada producto tiene además dos campos nuevos y opcionales: **SKU/código** y
+**costo**, que se usan para calcular la ganancia estimada de cada venta.
 
 2. **Apariencia de la tienda** — acá controlás cómo se ve la web, sin tocar código:
    - **Logo**: subí una imagen (PNG con fondo transparente, idealmente) y se

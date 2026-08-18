@@ -19,6 +19,16 @@
   status = 200
 
 [[redirects]]
+  from = "/api/registrar-venta"
+  to = "/.netlify/functions/registrar-venta"
+  status = 200
+
+[[redirects]]
+  from = "/api/ajustar-stock"
+  to = "/.netlify/functions/ajustar-stock"
+  status = 200
+
+[[redirects]]
   from = "/api/diagnostico"
   to = "/.netlify/functions/diagnostico"
   status = 200
