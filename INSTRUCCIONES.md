@@ -97,7 +97,8 @@ Si dice que falló, casi siempre se soluciona así:
 
 Entrá a: `https://tu-sitio.netlify.app/admin.html`
 
-El panel ahora tiene 5 pestañas arriba: **Panel, Ventas, Stock, Productos, Tienda**.
+El panel ahora tiene 8 pestañas arriba: **Panel, Ventas, Compras, Stock,
+Clientes, Productos, Reportes, Tienda**.
 La primera vez que entres después de esta actualización, tus productos, fotos
 y configuración actuales se migran solos a la nueva estructura — no tenés que
 hacer nada ni volver a cargar nada.
@@ -122,7 +123,50 @@ y guardás. Queda registrado en el historial de movimientos de más abajo, con
 fecha y motivo — nunca cambia en silencio. Ahí también sigue estando el
 reporte de reposición de siempre.
 
-### 3.0.3 Pestaña "Productos" y "Tienda"
+### 3.0.4 Pestaña "Compras" — cargar una compra a proveedor
+Elegís (o escribís uno nuevo) el proveedor, agregás los productos comprados
+con cantidad y costo unitario, y confirmás. El stock sube solo, el costo del
+producto queda actualizado con ese precio de compra, y la compra queda
+guardada con fecha y proveedor. Ahí mismo podés editar o borrar proveedores
+(nombre, teléfono, notas) — se crean solos la primera vez que les comprás
+algo, así que no hace falta cargarlos a mano de antemano.
+
+### 3.0.6 Pestaña "Clientes"
+No hace falta cargar un cliente para cada venta. Se crean solos cuando en
+"Ventas" marcás una venta como "fiado" (cuenta corriente) con un nombre de
+cliente. Ahí ves cuánto te debe cada uno, su historial de compras, y podés
+tocar "Registrar pago" cuando te paga (parcial o total) — queda descontado
+de la deuda. También podés cargar un cliente a mano con "+ Nuevo cliente".
+
+### 3.0.7 Categorías (dentro de la pestaña "Productos")
+Por defecto la tienda arma el filtro de categorías solo, a partir de lo que
+vayas cargando en tus productos. Si querés controlar el orden en que
+aparecen o esconder alguna, cargalas acá — con las flechas ▲▼ las reordenás,
+y destildando "Visible" se esconden del filtro público sin borrar los
+productos que la usan.
+
+### 3.0.8 Pestaña "Reportes"
+Elegí un rango de fechas (o los atajos "Hoy" / "Este mes" / "Todo") y vas a
+ver: ventas, ganancia estimada y compras del período, ticket promedio,
+ranking de productos y categorías más vendidos, ventas por forma de pago, y
+el estado del inventario. Al final podés descargar CSV de ventas, compras o
+movimientos para abrir en Excel o Google Sheets.
+
+### 3.0.9 Personalización avanzada (dentro de "Tienda")
+Además del logo, ahora podés subir un **favicon** (el iconito de la pestaña
+del navegador) y un **banner de portada** (una foto de fondo grande arriba
+de todo). También podés cargar **horarios de atención** y **métodos de
+pago**, que se muestran en el pie de página de la tienda.
+
+### 3.0.10 Carrito en la tienda pública
+Ahora, además de "Consultar por WhatsApp" (que sigue mandando un solo
+producto al toque), cada producto tiene un botón **"🛒 Agregar al
+carrito"**. El ícono de carrito arriba a la derecha muestra cuántos
+productos tiene juntados un visitante, y al tocarlo puede revisar, sumar o
+sacar cantidades, y mandar **un solo mensaje de WhatsApp con todo el
+pedido** de una vez — mucho más cómodo que mandar un mensaje por producto.
+
+### 3.0.5 Pestaña "Productos" y "Tienda"
 Son las mismas secciones de antes (importar CSV, alta/edición de productos,
 apariencia y datos de contacto), solo que ahora agrupadas en pestañas.
 Cada producto tiene además dos campos nuevos y opcionales: **SKU/código** y

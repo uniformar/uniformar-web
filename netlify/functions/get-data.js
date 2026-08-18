@@ -6,12 +6,16 @@ exports.handler = async function (event) {
   }
   try {
     const store = uniformarStore();
-    const { config, productos, movimientos, ventas } = await cargarBase(store);
+    const { config, productos, movimientos, ventas, compras, proveedores, clientes, categorias } = await cargarBase(store);
     const payload = {
       config,
       products: productos, // se mantiene el nombre "products" para no romper la tienda pública
       movimientos,
-      ventas
+      ventas,
+      compras,
+      proveedores,
+      clientes,
+      categorias
     };
     return {
       statusCode: 200,

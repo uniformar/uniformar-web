@@ -19,14 +19,18 @@ exports.handler = async function () {
     const leido = await store.get("diagnostico");
     resultado.escrituraLectura = leido === marca ? "FUNCIONA CORRECTAMENTE ✓" : "Escribió pero leyó distinto: " + leido;
 
-    const { config, productos, movimientos, ventas } = await cargarBase(store);
+    const { config, productos, movimientos, ventas, compras, proveedores, clientes, categorias } = await cargarBase(store);
     resultado.datosGuardadosAhora = {
       nombreTienda: config.nombreTienda,
       heroTitulo: config.heroTitulo,
       cantidadProductos: productos.length,
       nombresProductos: productos.map((p) => p.nombre),
       cantidadMovimientos: movimientos.length,
-      cantidadVentas: ventas.length
+      cantidadVentas: ventas.length,
+      cantidadCompras: compras.length,
+      cantidadProveedores: proveedores.length,
+      cantidadClientes: clientes.length,
+      cantidadCategorias: categorias.length
     };
   } catch (err) {
     resultado.escrituraLectura = "FALLÓ ✗";

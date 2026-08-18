@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const state = { config: {}, products: [], movimientos: [], ventas: [], editing: null, pw: "", loaded: false, cart: [] };
+  const state = { config: {}, products: [], movimientos: [], ventas: [], compras: [], proveedores: [], clientes: [], categorias: [], editing: null, pw: "", loaded: false, cart: [], cartCompra: [] };
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const uid = () => "p_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -71,14 +71,34 @@
       state.products = data.products || [];
       state.movimientos = data.movimientos || [];
       state.ventas = data.ventas || [];
+      state.compras = data.compras || [];
+      state.proveedores = data.proveedores || [];
+      state.clientes = data.clientes || [];
+      state.categorias = data.categorias || [];
       state.loaded = true;
       renderConfig();
       renderProductList();
       renderDashboard();
       populateVentaPicker();
       populateAjustePicker();
+      populateCompraPicker();
       renderMovimientos();
       renderVentasRecientes();
+      renderComprasCards();
+      renderComprasRecientes();
+      renderProveedoresPanel();
+      updateProveedoresDatalist();
+      renderClientesPanel();
+      renderClientesCards();
+      updateClientesDatalist();
+      renderCategoriasPanel();
+      if (!$("#rep-desde").value) {
+        const hoy = new Date();
+        $("#rep-desde").value = new Date(hoy.getFullYear(), hoy.getMonth(), 1).toISOString().slice(0, 10);
+        $("#rep-hasta").value = hoy.toISOString().slice(0, 10);
+      }
+      renderReportes();
+      if (!$("#co-fecha").value) $("#co-fecha").value = new Date().toISOString().slice(0, 10);
       if (!$("#restock-container").dataset.rendered || true) renderRestockTable(Number($("#restock-threshold").value) || 0);
     } catch (err) {
       state.loaded = false;
@@ -131,6 +151,8 @@
     $("#cfg-instagram").value = c.instagram || "";
     $("#cfg-ubicacion").value = c.ubicacion || "";
     $("#cfg-envios").value = c.mensajeEnvios || "";
+    $("#cfg-horarios").value = c.horarios || "";
+    $("#cfg-metodospago").value = c.metodosPago || "";
 
     $("#cfg-herotitulo").value = c.heroTitulo || "";
     $("#cfg-herotag").value = c.heroTagline || "";
@@ -140,6 +162,15 @@
     $("#cfg-coloracento-hex").value = c.colorAcento || "#00AEEF";
     $("#cfg-mostrarprecios").checked = c.mostrarPrecios !== false;
     $("#logo-preview-img").src = c.logoDataUrl || "images/logo.png";
+    $("#favicon-preview-img").src = c.faviconDataUrl || "images/logo-stacked.png";
+    if (c.bannerDataUrl) {
+      $("#banner-preview-img").src = c.bannerDataUrl;
+      $("#banner-preview-img").style.display = "";
+      $("#banner-preview-empty").style.display = "none";
+    } else {
+      $("#banner-preview-img").style.display = "none";
+      $("#banner-preview-empty").style.display = "";
+    }
   }
 
   $("#save-config-btn").addEventListener("click", () => {
@@ -150,7 +181,9 @@
       descripcion: $("#cfg-desc").value.trim(),
       instagram: $("#cfg-instagram").value.trim().replace("@", ""),
       ubicacion: $("#cfg-ubicacion").value.trim(),
-      mensajeEnvios: $("#cfg-envios").value.trim()
+      mensajeEnvios: $("#cfg-envios").value.trim(),
+      horarios: $("#cfg-horarios").value.trim(),
+      metodosPago: $("#cfg-metodospago").value.trim()
     };
     saveAll("Datos de contacto guardados ✓");
     renderConfig();
@@ -209,6 +242,37 @@
     toast("Logo restaurado al original. Tocá \"Guardar apariencia\" para publicarlo.");
   });
 
+  $("#cfg-favicon-input").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const dataUrl = await resizeImagePng(file, 180);
+      state.config.faviconDataUrl = dataUrl;
+      $("#favicon-preview-img").src = dataUrl;
+      toast("Favicon cargado. Tocá \"Guardar apariencia\" para publicarlo.");
+    } catch (err) {
+      toast("No se pudo procesar la imagen del favicon", true);
+    }
+  });
+
+  $("#cfg-banner-input").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const dataUrl = await resizeImagePng(file, 1600);
+      state.config.bannerDataUrl = dataUrl;
+      renderConfig();
+      toast("Banner cargado. Tocá \"Guardar apariencia\" para publicarlo.");
+    } catch (err) {
+      toast("No se pudo procesar la imagen del banner", true);
+    }
+  });
+  $("#cfg-banner-reset").addEventListener("click", () => {
+    state.config.bannerDataUrl = "";
+    renderConfig();
+    toast("Banner quitado. Tocá \"Guardar apariencia\" para publicarlo.");
+  });
+
   $("#save-apariencia-btn").addEventListener("click", () => {
     state.config = {
       ...state.config,
@@ -241,8 +305,8 @@
     const totalVentasMes = ventasMes.reduce((s, v) => s + (v.total || 0), 0);
     const gananciaMes = ventasMes.reduce((s, v) => s + (v.ganancia || 0), 0);
     const productosVendidosMes = ventasMes.reduce((s, v) => s + (v.items || []).reduce((s2, it) => s2 + (it.cantidad || 0), 0), 0);
-    const comprasMes = state.movimientos.filter((m) => m.tipo === "COMPRA" && esDelMesActual(m.fecha));
-    const gastoComprasMes = comprasMes.reduce((s, m) => s + (Number(m.costoUnitario) || 0) * (Number(m.cantidad) || 0), 0);
+    const comprasDelMes = state.compras.filter((c) => esDelMesActual(c.fecha));
+    const gastoComprasMes = comprasDelMes.reduce((s, c) => s + (c.total || 0), 0);
 
     let sinStock = 0, stockBajo = 0;
     state.products.forEach((p) => (p.colores || []).forEach((c) => (c.talles || []).forEach((t) => {
@@ -364,12 +428,15 @@
 
   $("#vp-confirmar").addEventListener("click", async () => {
     if (!state.cart.length) return;
+    const esFiado = $("#vp-fiado").checked;
+    if (esFiado && !$("#vp-cliente").value.trim()) { toast("Para marcar como fiado, escribí el nombre del cliente.", true); return; }
     $("#vp-confirmar").disabled = true;
     try {
       const data = await llamarAPI("/.netlify/functions/registrar-venta", {
-        items: state.cart, clienteNombre: $("#vp-cliente").value, formaPago: $("#vp-formapago").value, notas: $("#vp-notas").value
+        items: state.cart, clienteNombre: $("#vp-cliente").value, formaPago: $("#vp-formapago").value, notas: $("#vp-notas").value, esFiado
       });
       state.ventas.push(data.venta);
+      state.clientes = data.clientes || state.clientes;
       // reflejar el nuevo stock localmente sin tener que recargar todo
       data.venta.items.forEach((it) => {
         const p = state.products.find((x) => x.id === it.productoId);
@@ -379,8 +446,10 @@
         state.movimientos.push({ tipo: "VENTA", productoNombre: it.productoNombre, color: it.color, talle: it.talle, cantidad: -it.cantidad, fecha: data.venta.fecha });
       });
       state.cart = [];
-      $("#vp-cliente").value = ""; $("#vp-notas").value = "";
-      renderCart(); renderDashboard(); populateVentaPicker(); populateAjustePicker(); renderMovimientos(); renderVentasRecientes(); renderRestockTable(Number($("#restock-threshold").value) || 0); renderProductList();
+      $("#vp-cliente").value = ""; $("#vp-notas").value = ""; $("#vp-fiado").checked = false;
+      renderCart(); renderDashboard(); populateVentaPicker(); populateAjustePicker(); renderMovimientos(); renderVentasRecientes();
+      renderRestockTable(Number($("#restock-threshold").value) || 0); renderProductList();
+      renderClientesPanel(); renderClientesCards(); updateClientesDatalist();
       toast(`Venta registrada: ${fmt.format(data.venta.total)} ✓`);
     } catch (err) {
       toast(err.message || "No se pudo registrar la venta", true, true);
@@ -397,6 +466,449 @@
         <strong>${fmt.format(v.total)}</strong>
       </div>`).join("") : `<p style="color:var(--muted);">Todavía no cargaste ninguna venta.</p>`;
   }
+
+  /* =========================================================================
+     COMPRAS A PROVEEDOR
+     ========================================================================= */
+  function esDelDiaActual(fechaISO) {
+    const d = new Date(fechaISO), hoy = new Date();
+    return d.getFullYear() === hoy.getFullYear() && d.getMonth() === hoy.getMonth() && d.getDate() === hoy.getDate();
+  }
+
+  function populateCompraPicker() {
+    const sel = $("#co-producto");
+    sel.innerHTML = `<option value="">Elegí un producto…</option>` +
+      state.products.map((p) => `<option value="${p.id}">${p.nombre}</option>`).join("");
+    $("#co-color").innerHTML = ""; $("#co-talle").innerHTML = ""; $("#co-costo").value = "";
+  }
+  $("#co-producto").addEventListener("change", () => {
+    const p = state.products.find((x) => x.id === $("#co-producto").value);
+    const colorSel = $("#co-color");
+    colorSel.innerHTML = (p ? p.colores || [] : []).map((c) => `<option value="${c.nombre}">${c.nombre}</option>`).join("");
+    colorSel.dispatchEvent(new Event("change"));
+    $("#co-costo").value = p && p.costo ? p.costo : "";
+  });
+  $("#co-color").addEventListener("change", () => {
+    const p = state.products.find((x) => x.id === $("#co-producto").value);
+    const c = p && (p.colores || []).find((cc) => cc.nombre === $("#co-color").value);
+    $("#co-talle").innerHTML = (c ? c.talles || [] : []).map((t) => `<option value="${t.talle}">${t.talle} (stock actual: ${t.stock})</option>`).join("");
+  });
+
+  $("#co-add").addEventListener("click", () => {
+    const p = state.products.find((x) => x.id === $("#co-producto").value);
+    if (!p) { toast("Elegí un producto", true); return; }
+    const colorNombre = $("#co-color").value, talle = $("#co-talle").value;
+    if (!colorNombre || !talle) { toast("Elegí color y talle", true); return; }
+    const cantidad = Number($("#co-cantidad").value) || 1;
+    const costoUnitario = Number($("#co-costo").value) || 0;
+    state.cartCompra.push({ productoId: p.id, productoNombre: p.nombre, colorNombre, talle, cantidad, costoUnitario });
+    renderCartCompra();
+  });
+
+  function renderCartCompra() {
+    const has = state.cartCompra.length > 0;
+    $("#cocart-table").style.display = has ? "" : "none";
+    $("#cocart-total-wrap").classList.toggle("hidden", !has);
+    $("#co-confirmar").disabled = !has;
+    $("#cocart-body").innerHTML = state.cartCompra.map((i, idx) => `
+      <tr>
+        <td>${i.productoNombre}</td><td>${i.colorNombre}</td><td>${i.talle}</td><td>${i.cantidad}</td>
+        <td>${fmt.format(i.costoUnitario)}</td><td>${fmt.format(i.costoUnitario * i.cantidad)}</td>
+        <td><button class="btn btn-danger btn-sm" data-rmcocart="${idx}">✕</button></td>
+      </tr>`).join("");
+    $$("[data-rmcocart]").forEach((b) => b.addEventListener("click", () => { state.cartCompra.splice(+b.getAttribute("data-rmcocart"), 1); renderCartCompra(); }));
+    const total = state.cartCompra.reduce((s, i) => s + i.costoUnitario * i.cantidad, 0);
+    $("#cocart-total").textContent = fmt.format(total);
+  }
+
+  $("#co-confirmar").addEventListener("click", async () => {
+    const proveedorNombre = $("#co-proveedor").value.trim();
+    if (!proveedorNombre) { toast("Escribí el nombre del proveedor", true); return; }
+    if (!state.cartCompra.length) return;
+    $("#co-confirmar").disabled = true;
+    try {
+      const data = await llamarAPI("/.netlify/functions/registrar-compra", {
+        items: state.cartCompra, proveedorNombre, proveedorTelefono: "", fecha: $("#co-fecha").value, notas: $("#co-notas").value
+      });
+      state.compras.push(data.compra);
+      state.proveedores = data.proveedores;
+      data.compra.items.forEach((it) => {
+        const p = state.products.find((x) => x.id === it.productoId);
+        const c = p && (p.colores || []).find((cc) => cc.nombre === it.color);
+        const t = c && (c.talles || []).find((tt) => tt.talle === it.talle);
+        if (t) t.stock += it.cantidad;
+        if (p) p.costo = it.costoUnitario;
+      });
+      state.cartCompra = [];
+      $("#co-notas").value = "";
+      renderCartCompra(); renderDashboard(); renderComprasCards(); renderComprasRecientes();
+      renderProveedoresPanel(); updateProveedoresDatalist(); renderProductList();
+      populateVentaPicker(); populateAjustePicker(); populateCompraPicker(); renderRestockTable(Number($("#restock-threshold").value) || 0);
+      toast(`Compra registrada: ${fmt.format(data.compra.total)} ✓`);
+    } catch (err) {
+      toast(err.message || "No se pudo registrar la compra", true, true);
+    } finally {
+      $("#co-confirmar").disabled = state.cartCompra.length === 0;
+    }
+  });
+
+  function renderComprasCards() {
+    const comprasMes = state.compras.filter((c) => esDelMesActual(c.fecha));
+    const comprasHoy = state.compras.filter((c) => esDelDiaActual(c.fecha));
+    const gastoMes = comprasMes.reduce((s, c) => s + (c.total || 0), 0);
+    const cards = [
+      { label: "Compras del mes", value: comprasMes.length },
+      { label: "Gastado el mes", value: fmt.format(gastoMes) },
+      { label: "Compras hoy", value: comprasHoy.length },
+      { label: "Proveedores", value: state.proveedores.length }
+    ];
+    $("#compras-cards").innerHTML = cards.map((c) => `<div class="dash-card"><div class="dc-label">${c.label}</div><div class="dc-value">${c.value}</div></div>`).join("");
+  }
+
+  function renderComprasRecientes() {
+    const recientes = [...state.compras].sort((a, b) => new Date(b.fecha) - new Date(a.fecha)).slice(0, 15);
+    $("#compras-recientes").innerHTML = recientes.length ? recientes.map((c) => `
+      <div class="venta-row-recent">
+        <span>${new Date(c.fecha).toLocaleDateString("es-AR")} — ${c.proveedorNombre} — ${(c.items || []).map((i) => `${i.productoNombre} (${i.color}/${i.talle}) x${i.cantidad}`).join(", ")}</span>
+        <strong>${fmt.format(c.total)}</strong>
+      </div>`).join("") : `<p style="color:var(--muted);">Todavía no cargaste ninguna compra.</p>`;
+  }
+
+  function updateProveedoresDatalist() {
+    $("#proveedores-list").innerHTML = state.proveedores.map((p) => `<option value="${p.nombre}">`).join("");
+  }
+
+  function renderProveedoresPanel() {
+    const cont = $("#proveedores-list-panel");
+    if (!state.proveedores.length) {
+      cont.innerHTML = `<p style="color:var(--muted);">Todavía no cargaste proveedores. Se crean solos al registrar una compra, o podés agregarlos acá.</p>`;
+      return;
+    }
+    cont.innerHTML = `<div id="prov-rows">${state.proveedores.map((p, i) => `
+      <div class="product-row" data-provrow="${i}">
+        <div style="flex:1;display:grid;grid-template-columns:1.2fr 1fr 1.4fr;gap:8px;">
+          <input class="prov-nombre" value="${p.nombre || ""}" placeholder="Nombre">
+          <input class="prov-telefono" value="${p.telefono || ""}" placeholder="Teléfono">
+          <input class="prov-notas" value="${p.notas || ""}" placeholder="Notas">
+        </div>
+        <button class="btn btn-danger btn-sm" data-rmprov="${i}">Eliminar</button>
+      </div>`).join("")}</div>
+      <button class="btn btn-navy btn-sm" id="prov-save-btn" style="margin-top:12px;">Guardar proveedores</button>`;
+
+    $$("[data-rmprov]", cont).forEach((b) => b.addEventListener("click", () => {
+      if (!confirm("¿Eliminar este proveedor?")) return;
+      state.proveedores.splice(+b.getAttribute("data-rmprov"), 1);
+      guardarProveedores();
+    }));
+    $("#prov-save-btn").addEventListener("click", () => {
+      $$("[data-provrow]", cont).forEach((row, i) => {
+        if (!state.proveedores[i]) return;
+        state.proveedores[i].nombre = $(".prov-nombre", row).value.trim();
+        state.proveedores[i].telefono = $(".prov-telefono", row).value.trim();
+        state.proveedores[i].notas = $(".prov-notas", row).value.trim();
+      });
+      guardarProveedores();
+    });
+  }
+
+  async function guardarProveedores() {
+    try {
+      await llamarAPI("/.netlify/functions/guardar-proveedores", { proveedores: state.proveedores });
+      renderProveedoresPanel();
+      renderComprasCards();
+      updateProveedoresDatalist();
+      toast("Proveedores guardados ✓");
+    } catch (err) {
+      toast(err.message || "No se pudieron guardar los proveedores", true, true);
+    }
+  }
+
+  $("#prov-new-btn").addEventListener("click", () => {
+    state.proveedores.push({ id: uid(), nombre: "", telefono: "", notas: "", creadoEn: new Date().toISOString() });
+    renderProveedoresPanel();
+  });
+
+  /* =========================================================================
+     CLIENTES
+     ========================================================================= */
+  function updateClientesDatalist() {
+    $("#clientes-list").innerHTML = state.clientes.map((c) => `<option value="${c.nombre}">`).join("");
+  }
+
+  function renderClientesCards() {
+    const conDeuda = state.clientes.filter((c) => (Number(c.montoAdeudado) || 0) > 0);
+    const totalAdeudado = conDeuda.reduce((s, c) => s + (Number(c.montoAdeudado) || 0), 0);
+    const cards = [
+      { label: "Clientes", value: state.clientes.length },
+      { label: "Con cuenta corriente", value: conDeuda.length, cls: conDeuda.length ? "warn" : "" },
+      { label: "Total adeudado", value: fmt.format(totalAdeudado), cls: totalAdeudado ? "warn" : "" }
+    ];
+    $("#clientes-cards").innerHTML = cards.map((c) => `<div class="dash-card ${c.cls || ""}"><div class="dc-label">${c.label}</div><div class="dc-value">${c.value}</div></div>`).join("");
+  }
+
+  function renderClientesPanel() {
+    const cont = $("#clientes-list-panel");
+    if (!state.clientes.length) {
+      cont.innerHTML = `<p style="color:var(--muted);">Todavía no hay clientes cargados. Se crean solos al marcar una venta como "fiado", o podés agregar uno acá.</p>`;
+      return;
+    }
+    cont.innerHTML = state.clientes.map((c, i) => {
+      const deuda = Number(c.montoAdeudado) || 0;
+      const comprasCliente = state.ventas.filter((v) => v.clienteId === c.id);
+      const totalComprado = comprasCliente.reduce((s, v) => s + (v.total || 0), 0);
+      return `
+      <div class="product-row" data-clirow="${i}" style="flex-wrap:wrap;">
+        <div style="flex:1;min-width:220px;display:grid;grid-template-columns:1.2fr 1fr 1.4fr;gap:8px;">
+          <input class="cli-nombre" value="${c.nombre || ""}" placeholder="Nombre">
+          <input class="cli-telefono" value="${c.telefono || ""}" placeholder="Teléfono">
+          <input class="cli-direccion" value="${c.direccion || ""}" placeholder="Dirección">
+        </div>
+        <div style="text-align:right;">
+          ${deuda > 0 ? `<span class="a-pill bajo">Debe ${fmt.format(deuda)}</span>` : `<span class="pmeta">Sin deuda</span>`}
+          <div class="pmeta">${comprasCliente.length} compra(s) · ${fmt.format(totalComprado)} histórico</div>
+        </div>
+        ${deuda > 0 ? `<button class="btn btn-outline btn-sm" data-pagocli="${c.id}">Registrar pago</button>` : ""}
+        <button class="btn btn-danger btn-sm" data-rmcli="${i}">Eliminar</button>
+      </div>`;
+    }).join("") + `<button class="btn btn-navy btn-sm" id="cli-save-btn" style="margin-top:12px;">Guardar clientes</button>`;
+
+    $$("[data-rmcli]", cont).forEach((b) => b.addEventListener("click", () => {
+      if (!confirm("¿Eliminar este cliente?")) return;
+      state.clientes.splice(+b.getAttribute("data-rmcli"), 1);
+      guardarClientes();
+    }));
+    $$("[data-pagocli]", cont).forEach((b) => b.addEventListener("click", () => registrarPagoCliente(b.getAttribute("data-pagocli"))));
+    $("#cli-save-btn").addEventListener("click", () => {
+      $$("[data-clirow]", cont).forEach((row, i) => {
+        if (!state.clientes[i]) return;
+        state.clientes[i].nombre = $(".cli-nombre", row).value.trim();
+        state.clientes[i].telefono = $(".cli-telefono", row).value.trim();
+        state.clientes[i].direccion = $(".cli-direccion", row).value.trim();
+      });
+      guardarClientes();
+    });
+  }
+
+  async function guardarClientes() {
+    try {
+      await llamarAPI("/.netlify/functions/guardar-clientes", { clientes: state.clientes });
+      renderClientesPanel(); renderClientesCards(); updateClientesDatalist();
+      toast("Clientes guardados ✓");
+    } catch (err) {
+      toast(err.message || "No se pudieron guardar los clientes", true, true);
+    }
+  }
+
+  async function registrarPagoCliente(clienteId) {
+    const cliente = state.clientes.find((c) => c.id === clienteId);
+    if (!cliente) return;
+    const montoStr = prompt(`Pago de ${cliente.nombre} — deuda actual: ${fmt.format(Number(cliente.montoAdeudado) || 0)}\n¿Cuánto pagó?`);
+    if (montoStr === null) return;
+    const monto = Number(montoStr);
+    if (!Number.isFinite(monto) || monto <= 0) { toast("Monto inválido", true); return; }
+    try {
+      const data = await llamarAPI("/.netlify/functions/registrar-pago-cliente", { clienteId, monto });
+      const idx = state.clientes.findIndex((c) => c.id === clienteId);
+      if (idx >= 0) state.clientes[idx] = data.cliente;
+      renderClientesPanel(); renderClientesCards();
+      toast("Pago registrado ✓");
+    } catch (err) {
+      toast(err.message || "No se pudo registrar el pago", true, true);
+    }
+  }
+
+  $("#cli-new-btn").addEventListener("click", () => {
+    state.clientes.push({ id: uid(), nombre: "", telefono: "", direccion: "", notas: "", montoAdeudado: 0, creadoEn: new Date().toISOString() });
+    renderClientesPanel();
+  });
+
+  /* =========================================================================
+     CATEGORÍAS
+     ========================================================================= */
+  function renderCategoriasPanel() {
+    const cont = $("#categorias-list-panel");
+    if (!state.categorias.length) {
+      cont.innerHTML = `<p style="color:var(--muted);">No configuraste categorías todavía — la tienda va a mostrar automáticamente las que uses en tus productos, sin orden particular. Agregá alguna acá si querés controlar el orden y ocultar algunas.</p>` +
+        `<button class="btn btn-navy btn-sm" id="cat-save-btn" style="margin-top:10px;display:none;">Guardar categorías</button>`;
+      return;
+    }
+    cont.innerHTML = `<div id="cat-rows">${state.categorias.map((c, i) => `
+      <div class="product-row" data-catrow="${i}">
+        <div style="display:flex;flex-direction:column;gap:2px;">
+          <button class="btn btn-outline btn-sm" style="padding:2px 8px;" data-catup="${i}" ${i === 0 ? "disabled" : ""}>▲</button>
+          <button class="btn btn-outline btn-sm" style="padding:2px 8px;" data-catdown="${i}" ${i === state.categorias.length - 1 ? "disabled" : ""}>▼</button>
+        </div>
+        <input class="cat-nombre" value="${c.nombre || ""}" placeholder="Nombre de la categoría" style="flex:1;">
+        <label style="display:flex;gap:6px;align-items:center;font-size:.85rem;"><input type="checkbox" class="cat-activo" ${c.activo !== false ? "checked" : ""}> Visible</label>
+        <button class="btn btn-danger btn-sm" data-rmcat="${i}">Eliminar</button>
+      </div>`).join("")}</div>
+      <button class="btn btn-navy btn-sm" id="cat-save-btn" style="margin-top:12px;">Guardar categorías</button>`;
+
+    $$("[data-rmcat]", cont).forEach((b) => b.addEventListener("click", () => { state.categorias.splice(+b.getAttribute("data-rmcat"), 1); guardarCategorias(); }));
+    $$("[data-catup]", cont).forEach((b) => b.addEventListener("click", () => {
+      const i = +b.getAttribute("data-catup");
+      [state.categorias[i - 1], state.categorias[i]] = [state.categorias[i], state.categorias[i - 1]];
+      guardarCategorias();
+    }));
+    $$("[data-catdown]", cont).forEach((b) => b.addEventListener("click", () => {
+      const i = +b.getAttribute("data-catdown");
+      [state.categorias[i + 1], state.categorias[i]] = [state.categorias[i], state.categorias[i + 1]];
+      guardarCategorias();
+    }));
+    $("#cat-save-btn").addEventListener("click", () => {
+      $$("[data-catrow]", cont).forEach((row, i) => {
+        if (!state.categorias[i]) return;
+        state.categorias[i].nombre = $(".cat-nombre", row).value.trim();
+        state.categorias[i].activo = $(".cat-activo", row).checked;
+      });
+      guardarCategorias();
+    });
+  }
+
+  async function guardarCategorias() {
+    try {
+      await llamarAPI("/.netlify/functions/guardar-categorias", { categorias: state.categorias });
+      renderCategoriasPanel();
+      toast("Categorías guardadas ✓");
+    } catch (err) {
+      toast(err.message || "No se pudieron guardar las categorías", true, true);
+    }
+  }
+
+  $("#cat-new-btn").addEventListener("click", () => {
+    state.categorias.push({ nombre: "", activo: true });
+    renderCategoriasPanel();
+  });
+
+  /* =========================================================================
+     REPORTES
+     ========================================================================= */
+  function rangoFechasReporte() {
+    const desde = $("#rep-desde").value ? new Date($("#rep-desde").value + "T00:00:00") : null;
+    const hasta = $("#rep-hasta").value ? new Date($("#rep-hasta").value + "T23:59:59") : null;
+    return { desde, hasta };
+  }
+  function enRango(fechaISO, desde, hasta) {
+    const d = new Date(fechaISO);
+    if (desde && d < desde) return false;
+    if (hasta && d > hasta) return false;
+    return true;
+  }
+  function tablaSimple(mapa, cols) {
+    const filas = [...mapa.entries()].sort((a, b) => b[1].total - a[1].total);
+    if (!filas.length) return `<p style="color:var(--muted);">Sin datos en este período.</p>`;
+    return `<div style="overflow-x:auto;"><table class="mov-table"><thead><tr><th>${cols[0]}</th><th>Cantidad</th><th>Total</th></tr></thead>
+      <tbody>${filas.map(([n, d]) => `<tr><td>${n}</td><td>${d.cantidad}</td><td>${fmt.format(d.total)}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+
+  function renderReportes() {
+    const { desde, hasta } = rangoFechasReporte();
+    const ventasRango = state.ventas.filter((v) => enRango(v.fecha, desde, hasta));
+    const comprasRango = state.compras.filter((c) => enRango(c.fecha, desde, hasta));
+    const totalVentas = ventasRango.reduce((s, v) => s + (v.total || 0), 0);
+    const totalGanancia = ventasRango.reduce((s, v) => s + (v.ganancia || 0), 0);
+    const totalCompras = comprasRango.reduce((s, c) => s + (c.total || 0), 0);
+    const ticketProm = ventasRango.length ? totalVentas / ventasRango.length : 0;
+
+    $("#rep-cards").innerHTML = [
+      { label: "Ventas", value: fmt.format(totalVentas) },
+      { label: "Ganancia estimada", value: fmt.format(totalGanancia), cls: "good" },
+      { label: "Compras", value: fmt.format(totalCompras) },
+      { label: "Ticket promedio", value: fmt.format(ticketProm) }
+    ].map((c) => `<div class="dash-card ${c.cls || ""}"><div class="dc-label">${c.label}</div><div class="dc-value">${c.value}</div></div>`).join("");
+
+    const porProducto = new Map();
+    ventasRango.forEach((v) => (v.items || []).forEach((it) => {
+      const cur = porProducto.get(it.productoNombre) || { cantidad: 0, total: 0 };
+      cur.cantidad += it.cantidad; cur.total += it.cantidad * it.precioUnitario;
+      porProducto.set(it.productoNombre, cur);
+    }));
+    $("#rep-productos").innerHTML = tablaSimple(porProducto, ["Producto"]);
+
+    const porCategoria = new Map();
+    ventasRango.forEach((v) => (v.items || []).forEach((it) => {
+      const prod = state.products.find((p) => p.id === it.productoId);
+      const cat = (prod && prod.categoria) || "Sin categoría";
+      const cur = porCategoria.get(cat) || { cantidad: 0, total: 0 };
+      cur.cantidad += it.cantidad; cur.total += it.cantidad * it.precioUnitario;
+      porCategoria.set(cat, cur);
+    }));
+    $("#rep-categorias").innerHTML = tablaSimple(porCategoria, ["Categoría"]);
+
+    const porPago = new Map();
+    ventasRango.forEach((v) => {
+      const fp = v.formaPago || "Sin especificar";
+      const cur = porPago.get(fp) || { cantidad: 0, total: 0 };
+      cur.cantidad += 1; cur.total += v.total || 0;
+      porPago.set(fp, cur);
+    });
+    $("#rep-pagos").innerHTML = tablaSimple(porPago, ["Forma de pago"]);
+
+    let stockTotal = 0, sinStock = 0, bajoStock = 0;
+    const umbral = Number(state.config.stockBajoUmbral) || 3;
+    state.products.forEach((p) => (p.colores || []).forEach((c) => (c.talles || []).forEach((t) => {
+      const st = Number(t.stock) || 0;
+      stockTotal += st;
+      if (st <= 0) sinStock++; else if (st <= umbral) bajoStock++;
+    })));
+    $("#rep-inventario").innerHTML = [
+      { label: "Stock total (unidades)", value: stockTotal },
+      { label: "Sin stock", value: sinStock, cls: sinStock ? "danger" : "" },
+      { label: "Stock bajo", value: bajoStock, cls: bajoStock ? "warn" : "" },
+      { label: "Productos activos", value: state.products.filter((p) => p.activo !== false).length }
+    ].map((c) => `<div class="dash-card ${c.cls || ""}"><div class="dc-label">${c.label}</div><div class="dc-value">${c.value}</div></div>`).join("");
+  }
+
+  $("#rep-aplicar").addEventListener("click", renderReportes);
+  $$("[data-rango]").forEach((b) => b.addEventListener("click", () => {
+    const hoy = new Date();
+    if (b.getAttribute("data-rango") === "hoy") {
+      $("#rep-desde").value = hoy.toISOString().slice(0, 10);
+      $("#rep-hasta").value = hoy.toISOString().slice(0, 10);
+    } else if (b.getAttribute("data-rango") === "mes") {
+      $("#rep-desde").value = new Date(hoy.getFullYear(), hoy.getMonth(), 1).toISOString().slice(0, 10);
+      $("#rep-hasta").value = hoy.toISOString().slice(0, 10);
+    } else {
+      $("#rep-desde").value = ""; $("#rep-hasta").value = "";
+    }
+    renderReportes();
+  }));
+
+  function descargarCSV(filename, rows, headers) {
+    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = [headers.map(esc).join(",")].concat(rows.map((r) => headers.map((h) => esc(r[h])).join(","))).join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  $("#rep-export-ventas").addEventListener("click", () => {
+    const { desde, hasta } = rangoFechasReporte();
+    const rows = [];
+    state.ventas.filter((v) => enRango(v.fecha, desde, hasta)).forEach((v) => (v.items || []).forEach((it) => {
+      rows.push({ fecha: new Date(v.fecha).toLocaleString("es-AR"), producto: it.productoNombre, color: it.color, talle: it.talle, cantidad: it.cantidad, precioUnitario: it.precioUnitario, subtotal: it.cantidad * it.precioUnitario, cliente: v.cliente, formaPago: v.formaPago });
+    }));
+    if (!rows.length) { toast("No hay ventas en ese período", true); return; }
+    descargarCSV("ventas.csv", rows, ["fecha", "producto", "color", "talle", "cantidad", "precioUnitario", "subtotal", "cliente", "formaPago"]);
+  });
+  $("#rep-export-compras").addEventListener("click", () => {
+    const { desde, hasta } = rangoFechasReporte();
+    const rows = [];
+    state.compras.filter((c) => enRango(c.fecha, desde, hasta)).forEach((c) => (c.items || []).forEach((it) => {
+      rows.push({ fecha: new Date(c.fecha).toLocaleString("es-AR"), proveedor: c.proveedorNombre, producto: it.productoNombre, color: it.color, talle: it.talle, cantidad: it.cantidad, costoUnitario: it.costoUnitario, subtotal: it.cantidad * it.costoUnitario });
+    }));
+    if (!rows.length) { toast("No hay compras en ese período", true); return; }
+    descargarCSV("compras.csv", rows, ["fecha", "proveedor", "producto", "color", "talle", "cantidad", "costoUnitario", "subtotal"]);
+  });
+  $("#rep-export-movimientos").addEventListener("click", () => {
+    const { desde, hasta } = rangoFechasReporte();
+    const rows = state.movimientos.filter((m) => enRango(m.fecha, desde, hasta)).map((m) => ({
+      fecha: new Date(m.fecha).toLocaleString("es-AR"), tipo: m.tipo, producto: m.productoNombre, color: m.color, talle: m.talle, cantidad: m.cantidad, motivo: m.motivo
+    }));
+    if (!rows.length) { toast("No hay movimientos en ese período", true); return; }
+    descargarCSV("movimientos.csv", rows, ["fecha", "tipo", "producto", "color", "talle", "cantidad", "motivo"]);
+  });
 
   /* =========================================================================
      AJUSTAR STOCK
@@ -590,7 +1102,7 @@
             <div class="field"><label>SKU / código (opcional)</label><input id="p-sku" value="${p.sku || ""}" placeholder="Ej: AMB-001"></div>
           </div>
           <div class="row-3">
-            <div class="field"><label>Categoría</label><input id="p-categoria" list="cats-list" value="${p.categoria || ""}" placeholder="Ambo, Chaqueta, Pantalón…"><datalist id="cats-list"><option>Ambo</option><option>Chaqueta</option><option>Pantalón</option><option>Set</option><option>Accesorios</option></datalist></div>
+            <div class="field"><label>Categoría</label><input id="p-categoria" list="cats-list" value="${p.categoria || ""}" placeholder="Ambo, Chaqueta, Pantalón…"><datalist id="cats-list">${(state.categorias.length ? state.categorias.map((c) => c.nombre) : ["Ambo", "Chaqueta", "Pantalón", "Set", "Accesorios"]).map((n) => `<option>${n}</option>`).join("")}</datalist></div>
             <div class="field"><label>Costo (opcional)</label><input id="p-costo" type="number" min="0" value="${p.costo || ""}" placeholder="$"></div>
             <div class="field" style="align-self:end;">
               <label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="p-activo" ${p.activo !== false ? "checked" : ""}> Visible en la tienda</label>

@@ -25,7 +25,7 @@ exports.handler = async function (event) {
 
   try {
     const store = uniformarStore();
-    const { productos, movimientos, ventas } = await cargarBase(store);
+    const { productos, movimientos, ventas, clientes } = await cargarBase(store);
 
     // 1) Validar todo antes de tocar nada
     const detalle = [];
@@ -70,10 +70,29 @@ exports.handler = async function (event) {
       id: ventaId, fecha, items: itemsVenta, total, costoTotal, ganancia: total - costoTotal,
       formaPago: (body.formaPago || "").trim(), cliente: (body.clienteNombre || "").trim(), notas: (body.notas || "").trim()
     };
+
+    // Vincular cliente existente por nombre (si lo hay). Si la venta es fiada
+    // y el cliente no existe todavía, se crea solo y se le suma la deuda.
+    const clienteNombre = (body.clienteNombre || "").trim();
+    const esFiado = !!body.esFiado;
+    let clienteVinculado = null;
+    if (clienteNombre) {
+      clienteVinculado = clientes.find((c) => (c.nombre || "").trim().toLowerCase() === clienteNombre.toLowerCase());
+      if (!clienteVinculado && esFiado) {
+        clienteVinculado = { id: uid("cli"), nombre: clienteNombre, telefono: "", direccion: "", notas: "", montoAdeudado: 0, creadoEn: fecha };
+        clientes.push(clienteVinculado);
+      }
+    }
+    if (esFiado) {
+      if (!clienteVinculado) return err400("Para marcar una venta como fiado necesito el nombre del cliente.");
+      clienteVinculado.montoAdeudado = (Number(clienteVinculado.montoAdeudado) || 0) + total;
+    }
+    venta.clienteId = clienteVinculado ? clienteVinculado.id : null;
+    venta.esFiado = esFiado;
     ventas.push(venta);
 
-    await guardarBase(store, { productos, movimientos, ventas });
-    return { statusCode: 200, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ok: true, venta }) };
+    await guardarBase(store, { productos, movimientos, ventas, clientes });
+    return { statusCode: 200, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ok: true, venta, clientes }) };
   } catch (e) {
     return { statusCode: 500, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ error: "No se pudo registrar la venta", detail: String((e && e.message) || e) }) };
   }

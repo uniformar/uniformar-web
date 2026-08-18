@@ -22,6 +22,10 @@ const DEFAULT_CONFIG = {
   colorPrimario: "#05396C",
   colorAcento: "#00AEEF",
   logoDataUrl: "",
+  bannerDataUrl: "",
+  faviconDataUrl: "",
+  horarios: "",
+  metodosPago: "",
   mostrarPrecios: true,
   stockBajoUmbral: 3
 };
@@ -54,11 +58,15 @@ function normalizarProducto(p) {
  * como respaldo (nunca se borra). Así no se pierde nada de lo ya cargado.
  */
 async function cargarBase(store) {
-  let [config, productos, movimientos, ventas] = await Promise.all([
+  let [config, productos, movimientos, ventas, compras, proveedores, clientes, categorias] = await Promise.all([
     store.get("config", { type: "json" }),
     store.get("productos", { type: "json" }),
     store.get("movimientos", { type: "json" }),
-    store.get("ventas", { type: "json" })
+    store.get("ventas", { type: "json" }),
+    store.get("compras", { type: "json" }),
+    store.get("proveedores", { type: "json" }),
+    store.get("clientes", { type: "json" }),
+    store.get("categorias", { type: "json" })
   ]);
 
   let migrado = false;
@@ -75,20 +83,28 @@ async function cargarBase(store) {
   productos = (productos || []).map(normalizarProducto);
   movimientos = movimientos || [];
   ventas = ventas || [];
+  compras = compras || [];
+  proveedores = proveedores || [];
+  clientes = clientes || [];
+  categorias = categorias || [];
 
   if (migrado) {
     await Promise.all([store.setJSON("config", config), store.setJSON("productos", productos)]);
   }
 
-  return { config, productos, movimientos, ventas };
+  return { config, productos, movimientos, ventas, compras, proveedores, clientes, categorias };
 }
 
-async function guardarBase(store, { config, productos, movimientos, ventas }) {
+async function guardarBase(store, { config, productos, movimientos, ventas, compras, proveedores, clientes, categorias }) {
   const ops = [];
   if (config !== undefined) ops.push(store.setJSON("config", config));
   if (productos !== undefined) ops.push(store.setJSON("productos", productos));
   if (movimientos !== undefined) ops.push(store.setJSON("movimientos", movimientos));
   if (ventas !== undefined) ops.push(store.setJSON("ventas", ventas));
+  if (compras !== undefined) ops.push(store.setJSON("compras", compras));
+  if (proveedores !== undefined) ops.push(store.setJSON("proveedores", proveedores));
+  if (clientes !== undefined) ops.push(store.setJSON("clientes", clientes));
+  if (categorias !== undefined) ops.push(store.setJSON("categorias", categorias));
   await Promise.all(ops);
 }
 

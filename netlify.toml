@@ -24,6 +24,31 @@
   status = 200
 
 [[redirects]]
+  from = "/api/registrar-compra"
+  to = "/.netlify/functions/registrar-compra"
+  status = 200
+
+[[redirects]]
+  from = "/api/guardar-proveedores"
+  to = "/.netlify/functions/guardar-proveedores"
+  status = 200
+
+[[redirects]]
+  from = "/api/registrar-pago-cliente"
+  to = "/.netlify/functions/registrar-pago-cliente"
+  status = 200
+
+[[redirects]]
+  from = "/api/guardar-clientes"
+  to = "/.netlify/functions/guardar-clientes"
+  status = 200
+
+[[redirects]]
+  from = "/api/guardar-categorias"
+  to = "/.netlify/functions/guardar-categorias"
+  status = 200
+
+[[redirects]]
   from = "/api/ajustar-stock"
   to = "/.netlify/functions/ajustar-stock"
   status = 200

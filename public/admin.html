@@ -161,8 +161,11 @@
   <nav class="tab-bar" id="tab-bar">
     <button class="tab-btn active" data-tab="dashboard">📊 Panel</button>
     <button class="tab-btn" data-tab="ventas">💵 Ventas</button>
+    <button class="tab-btn" data-tab="compras">🛒 Compras</button>
     <button class="tab-btn" data-tab="stock">📦 Stock</button>
+    <button class="tab-btn" data-tab="clientes">👥 Clientes</button>
     <button class="tab-btn" data-tab="productos">🏷️ Productos<span class="badge-count" id="tab-count-productos"></span></button>
+    <button class="tab-btn" data-tab="reportes">📈 Reportes</button>
     <button class="tab-btn" data-tab="tienda">🎨 Tienda</button>
   </nav>
 
@@ -200,23 +203,67 @@
         </table>
         <div class="cart-total hidden" id="cart-total-wrap">Total: <span id="cart-total">$0</span></div>
         <div class="row-3" style="margin-top:16px;">
-          <div class="field"><label>Cliente (opcional)</label><input id="vp-cliente" placeholder="Nombre"></div>
+          <div class="field"><label>Cliente (opcional)</label><input id="vp-cliente" list="clientes-list" placeholder="Nombre"><datalist id="clientes-list"></datalist></div>
           <div class="field"><label>Forma de pago</label>
             <select id="vp-formapago">
               <option value="Efectivo">Efectivo</option>
               <option value="Transferencia">Transferencia</option>
               <option value="Débito">Débito</option>
               <option value="Crédito">Crédito</option>
+              <option value="Cuenta corriente">Cuenta corriente (fiado)</option>
               <option value="Otro">Otro</option>
             </select>
           </div>
           <div class="field"><label>Notas</label><input id="vp-notas" placeholder="Opcional"></div>
         </div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:.85rem;color:var(--muted);margin-bottom:10px;">
+          <input type="checkbox" id="vp-fiado"> Marcar como fiado (se suma a la cuenta corriente del cliente — necesita nombre de cliente)
+        </label>
         <button class="btn btn-coral btn-block" id="vp-confirmar" disabled>Confirmar venta</button>
       </div>
       <div class="panel">
         <h2>Ventas recientes</h2>
         <div id="ventas-recientes"></div>
+      </div>
+    </section>
+
+    <!-- ============ COMPRAS ============ -->
+    <section class="tab-panel hidden" id="tab-compras">
+      <div class="dash-grid" id="compras-cards"></div>
+
+      <div class="panel">
+        <h2>Nueva compra</h2>
+        <p style="font-size:.85rem;color:var(--muted);margin-top:-8px;">Elegí el proveedor (o escribí uno nuevo), agregá los productos comprados con su costo unitario, y confirmá. El stock sube solo y queda actualizado el costo de cada producto.</p>
+        <div class="row-2">
+          <div class="field"><label>Proveedor</label><input id="co-proveedor" list="proveedores-list" placeholder="Nombre del proveedor"><datalist id="proveedores-list"></datalist></div>
+          <div class="field"><label>Fecha</label><input type="date" id="co-fecha"></div>
+        </div>
+        <div class="venta-picker" style="grid-template-columns: 2fr 1fr 1fr 90px 110px auto;">
+          <div class="field"><label>Producto</label><select id="co-producto"></select></div>
+          <div class="field"><label>Color</label><select id="co-color"></select></div>
+          <div class="field"><label>Talle</label><select id="co-talle"></select></div>
+          <div class="field"><label>Cant.</label><input type="number" id="co-cantidad" min="1" value="1"></div>
+          <div class="field"><label>Costo unit.</label><input type="number" id="co-costo" min="0"></div>
+          <button class="btn btn-navy btn-sm" id="co-add">+ Agregar</button>
+        </div>
+        <table class="cart-table" id="cocart-table" style="display:none;">
+          <thead><tr><th>Producto</th><th>Color</th><th>Talle</th><th>Cant.</th><th>Costo unit.</th><th>Subtotal</th><th></th></tr></thead>
+          <tbody id="cocart-body"></tbody>
+        </table>
+        <div class="cart-total hidden" id="cocart-total-wrap">Total: <span id="cocart-total">$0</span></div>
+        <div class="field" style="margin-top:14px;"><label>Notas (opcional)</label><input id="co-notas" placeholder="Ej: número de remito"></div>
+        <button class="btn btn-coral btn-block" id="co-confirmar" disabled>Confirmar compra</button>
+      </div>
+
+      <div class="panel">
+        <h2>Proveedores</h2>
+        <div id="proveedores-list-panel"></div>
+        <button class="btn btn-outline btn-sm" id="prov-new-btn" style="margin-top:10px;">+ Nuevo proveedor</button>
+      </div>
+
+      <div class="panel">
+        <h2>Compras recientes</h2>
+        <div id="compras-recientes"></div>
       </div>
     </section>
 
@@ -254,8 +301,26 @@
       </div>
     </section>
 
+    <!-- ============ CLIENTES ============ -->
+    <section class="tab-panel hidden" id="tab-clientes">
+      <div class="dash-grid" id="clientes-cards"></div>
+      <div class="panel">
+        <h2>Clientes</h2>
+        <p style="font-size:.85rem;color:var(--muted);margin-top:-8px;">No hace falta registrar un cliente para cada venta — se crean solos cuando marcás una venta como "fiado". Acá podés editar sus datos, ver su cuenta corriente y registrar pagos.</p>
+        <div id="clientes-list-panel"></div>
+        <button class="btn btn-outline btn-sm" id="cli-new-btn" style="margin-top:10px;">+ Nuevo cliente</button>
+      </div>
+    </section>
+
     <!-- ============ PRODUCTOS ============ -->
     <section class="tab-panel hidden" id="tab-productos">
+      <div class="panel">
+        <h2>Categorías</h2>
+        <p style="font-size:.85rem;color:var(--muted);margin-top:-8px;">Administrá las categorías que se muestran como filtro en la tienda. El orden de la lista es el orden en que aparecen.</p>
+        <div id="categorias-list-panel"></div>
+        <button class="btn btn-outline btn-sm" id="cat-new-btn" style="margin-top:10px;">+ Nueva categoría</button>
+      </div>
+
       <div class="panel">
         <h2>Importar productos (CSV)</h2>
         <p style="font-size:.85rem;color:var(--muted);margin-top:-8px;">
@@ -278,6 +343,50 @@
       </div>
     </section>
 
+    <!-- ============ REPORTES ============ -->
+    <section class="tab-panel hidden" id="tab-reportes">
+      <div class="panel">
+        <h2>Reportes</h2>
+        <div class="row-3" style="align-items:end;">
+          <div class="field"><label>Desde</label><input type="date" id="rep-desde"></div>
+          <div class="field"><label>Hasta</label><input type="date" id="rep-hasta"></div>
+          <button class="btn btn-navy btn-sm" id="rep-aplicar">Aplicar filtro</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <button class="btn btn-outline btn-sm" data-rango="hoy">Hoy</button>
+          <button class="btn btn-outline btn-sm" data-rango="mes">Este mes</button>
+          <button class="btn btn-outline btn-sm" data-rango="todo">Todo</button>
+        </div>
+        <div class="dash-grid" id="rep-cards"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Ventas por producto</h2>
+        <div id="rep-productos"></div>
+      </div>
+      <div class="panel">
+        <h2>Ventas por categoría</h2>
+        <div id="rep-categorias"></div>
+      </div>
+      <div class="panel">
+        <h2>Ventas por forma de pago</h2>
+        <div id="rep-pagos"></div>
+      </div>
+      <div class="panel">
+        <h2>Inventario</h2>
+        <div class="dash-grid" id="rep-inventario"></div>
+      </div>
+      <div class="panel">
+        <h2>Exportar</h2>
+        <p style="font-size:.85rem;color:var(--muted);margin-top:-8px;">Descarga un CSV con el detalle del período filtrado arriba, para abrir en Excel o Google Sheets.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" id="rep-export-ventas">⬇ Exportar ventas (CSV)</button>
+          <button class="btn btn-outline btn-sm" id="rep-export-compras">⬇ Exportar compras (CSV)</button>
+          <button class="btn btn-outline btn-sm" id="rep-export-movimientos">⬇ Exportar movimientos (CSV)</button>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ TIENDA (apariencia + contacto) ============ -->
     <section class="tab-panel hidden" id="tab-tienda">
       <div class="panel">
@@ -292,6 +401,26 @@
             <button class="btn btn-danger btn-sm" id="cfg-logo-reset">Usar el logo original</button>
           </div>
           <p style="font-size:.78rem;color:var(--muted);margin-top:6px;">Se recomienda un PNG con fondo transparente.</p>
+        </div>
+        <div class="field">
+          <label>Favicon (el iconito de la pestaña del navegador)</label>
+          <div style="display:flex; align-items:center; gap:16px;">
+            <div id="favicon-preview" style="width:40px;height:40px;border-radius:8px;background:var(--arena);display:flex;align-items:center;justify-content:center;overflow:hidden;">
+              <img id="favicon-preview-img" src="images/logo-stacked.png" style="max-width:100%;max-height:100%;object-fit:contain;">
+            </div>
+            <label class="btn btn-outline btn-sm" style="cursor:pointer;">Cambiar favicon<input type="file" id="cfg-favicon-input" accept="image/*" style="display:none;"></label>
+          </div>
+        </div>
+        <div class="field">
+          <label>Banner de portada (opcional)</label>
+          <div id="banner-preview" style="width:100%;max-width:340px;height:100px;border-radius:12px;background:var(--arena);display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:8px;">
+            <img id="banner-preview-img" style="max-width:100%;max-height:100%;object-fit:cover;display:none;">
+            <span id="banner-preview-empty" style="color:var(--muted);font-size:.8rem;">Sin banner — se ve el fondo de color</span>
+          </div>
+          <div style="display:flex;gap:10px;">
+            <label class="btn btn-outline btn-sm" style="cursor:pointer;">Subir banner<input type="file" id="cfg-banner-input" accept="image/*" style="display:none;"></label>
+            <button class="btn btn-danger btn-sm" id="cfg-banner-reset">Quitar banner</button>
+          </div>
         </div>
         <div class="row-2">
           <div class="field"><label>Título grande de portada</label><input id="cfg-herotitulo" placeholder="UNIFORMAR"></div>
@@ -317,6 +446,10 @@
         <div class="row-2">
           <div class="field"><label>Usuario de Instagram (sin @)</label><input id="cfg-instagram"></div>
           <div class="field"><label>Ubicación</label><input id="cfg-ubicacion"></div>
+        </div>
+        <div class="row-2">
+          <div class="field"><label>Horarios de atención</label><input id="cfg-horarios" placeholder="Ej: Lun a Vie 9 a 18hs"></div>
+          <div class="field"><label>Métodos de pago</label><input id="cfg-metodospago" placeholder="Ej: Efectivo, transferencia, débito y crédito"></div>
         </div>
         <div class="field"><label>Mensaje de envíos (pie de página)</label><input id="cfg-envios"></div>
         <button class="btn btn-navy btn-sm" id="save-config-btn">Guardar datos de contacto</button>
