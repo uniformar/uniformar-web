@@ -1,4 +1,4 @@
-import { fmt, escHtml, waLink } from "../shared/format.js";
+import { fmt, escHtml, escAttr, waLink } from "../shared/format.js";
 import { $, $$, toast } from "../shared/ui.js";
 import { getProductTalles } from "../shared/stock.js";
 
@@ -32,10 +32,12 @@ export function addToCart(state, p, talleObj) {
   const enCarrito = existente ? existente.cantidad : 0;
   if (enCarrito + 1 > Number(talleObj.stock)) {
     toast("Ya tenés en el carrito todo el stock disponible de ese talle.", true);
-    return;
+    return false;
   }
+  const img = (p.imagenes && p.imagenes[0]) || "";
   if (existente) {
     existente.cantidad += 1;
+    if (img) existente.imagen = img;
   } else {
     state.cart.push({
       productoId: p.id,
@@ -43,11 +45,13 @@ export function addToCart(state, p, talleObj) {
       colorNombre: p.color || "",
       talle: talleObj.talle,
       cantidad: 1,
-      precioUnitario: Number(talleObj.precio) || 0
+      precioUnitario: Number(talleObj.precio) || 0,
+      imagen: img
     });
   }
   saveCart(state.cart);
   toast(`Agregado al carrito: ${p.nombre} (Talle ${talleObj.talle})`);
+  return true;
 }
 
 function cartTotal(cart) {
@@ -57,36 +61,53 @@ function cartTotal(cart) {
 export function closeCartModal() {
   const root = $("#modal-root");
   if (root) root.innerHTML = "";
+  document.body.classList.remove("modal-open");
 }
 
 export function openCartModal(state) {
   const preciosOn = !(state.config && state.config.mostrarPrecios === false);
-  const itemsHtml = state.cart.map((i, idx) => `
-    <div class="product-row" style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eee;">
-      <div style="flex:1;">
-        <div style="font-weight:700;">${escHtml(i.productoNombre)}</div>
-        <div style="font-size:.82rem;color:var(--muted,#777);">${i.colorNombre ? escHtml(i.colorNombre) + " · " : ""}Talle ${escHtml(i.talle)}${preciosOn ? " · " + fmt.format(i.precioUnitario) : ""}</div>
+
+  const itemsHtml = state.cart.map((i, idx) => {
+    const prod = state.products.find((p) => p.id === i.productoId);
+    const thumb = i.imagen || (prod && prod.imagenes && prod.imagenes[0]) || "";
+    return `
+    <div class="cart-item-row">
+      <div class="cart-item-thumb">
+        ${thumb ? `<img src="${escAttr(thumb)}" alt="">` : "<span>Sin foto</span>"}
       </div>
-      <div style="display:flex;align-items:center;gap:6px;">
-        <button class="btn btn-outline btn-sm" data-cartminus="${idx}" type="button" style="padding:2px 10px;">−</button>
+      <div class="cart-item-info">
+        <div class="cart-item-name">${escHtml(i.productoNombre)}</div>
+        <div class="cart-item-meta">Talle <strong>${escHtml(i.talle)}</strong>${preciosOn ? " · " + fmt.format(i.precioUnitario) : ""}</div>
+      </div>
+      <div class="cart-item-qty">
+        <button class="cart-qty-btn" data-cartminus="${idx}" type="button" aria-label="Restar">−</button>
         <span>${i.cantidad}</span>
-        <button class="btn btn-outline btn-sm" data-cartplus="${idx}" type="button" style="padding:2px 10px;">+</button>
+        <button class="cart-qty-btn" data-cartplus="${idx}" type="button" aria-label="Sumar">+</button>
       </div>
-      <button class="btn btn-danger btn-sm" data-cartrm="${idx}" type="button">✕</button>
-    </div>`).join("");
+      <button class="cart-rm-btn" data-cartrm="${idx}" type="button" aria-label="Quitar">✕</button>
+    </div>`;
+  }).join("");
 
   const c = state.config || {};
+  const totalPrendas = state.cart.reduce((s, i) => s + i.cantidad, 0);
+
+  document.body.classList.add("modal-open");
   $("#modal-root").innerHTML = `
   <div class="modal-overlay" id="cart-overlay">
-    <div class="modal" style="grid-template-columns:1fr;max-width:520px;">
-      <button class="modal-close" id="cart-close" type="button">✕</button>
-      <div class="modal-body" style="padding:30px;">
-        <h2 style="margin-bottom:14px;">Tu carrito</h2>
-        ${state.cart.length ? itemsHtml : `<p style="color:var(--muted,#777);">Todavía no agregaste nada. Elegí un producto y tocá "Agregar al carrito".</p>`}
-        ${state.cart.length && preciosOn ? `<div style="text-align:right;font-size:1.2rem;font-weight:800;margin-top:14px;">Total: ${fmt.format(cartTotal(state.cart))}</div>` : ""}
+    <div class="modal modal--narrow">
+      <button class="modal-close" id="cart-close" type="button" aria-label="Cerrar carrito">✕</button>
+      <div class="modal-body" style="padding:26px;">
+        <h2 style="margin-bottom:4px;">Tu pedido ${totalPrendas ? `(${totalPrendas})` : ""}</h2>
+        <p style="font-size:.86rem;color:var(--color-gray-600);margin:0 0 14px;">
+          Armá tu selección y enviala en un solo mensaje de WhatsApp para coordinar pago y entrega.
+        </p>
+        <div class="cart-list">
+          ${state.cart.length ? itemsHtml : `<div class="cart-empty">Todavía no agregaste productos. Elegí tu talle y tocá "Agregar al carrito".</div>`}
+        </div>
+        ${state.cart.length && preciosOn ? `<div class="cart-summary-total"><span>Total estimado</span><strong>${fmt.format(cartTotal(state.cart))}</strong></div>` : ""}
         ${state.cart.length ? `
-          <a class="btn btn-primary btn-block" style="margin-top:18px;" id="cart-checkout">💬 Finalizar pedido por WhatsApp</a>
-          <button class="btn btn-outline btn-block" style="margin-top:10px;" id="cart-vaciar" type="button">Vaciar carrito</button>
+          <a class="btn btn-primary btn-block" style="margin-top:14px;" id="cart-checkout">💬 Enviar pedido por WhatsApp</a>
+          <button class="btn btn-outline btn-block btn-sm" style="margin-top:8px;" id="cart-vaciar" type="button">Vaciar carrito</button>
         ` : ""}
       </div>
     </div>
@@ -137,10 +158,10 @@ export function openCartModal(state) {
   const checkoutBtn = $("#cart-checkout");
   if (checkoutBtn) {
     const lineas = state.cart
-      .map((i) => `• ${i.productoNombre}${i.colorNombre && !i.productoNombre.toLowerCase().includes(i.colorNombre.toLowerCase()) ? " (" + i.colorNombre + ")" : ""} — talle ${i.talle} — x${i.cantidad}`)
+      .map((i) => `• ${i.productoNombre} — Talle ${i.talle} — x${i.cantidad}${preciosOn ? " (" + fmt.format(i.precioUnitario * i.cantidad) + ")" : ""}`)
       .join("\n");
-    const totalTxt = preciosOn ? `\n\nTotal aprox: ${fmt.format(cartTotal(state.cart))}` : "";
-    const texto = `Hola! Quiero consultar por estos productos:\n${lineas}${totalTxt}`;
+    const totalTxt = preciosOn ? `\n\nTotal estimado: ${fmt.format(cartTotal(state.cart))}` : "";
+    const texto = `¡Hola! Quiero consultar por este pedido desde la web:\n${lineas}${totalTxt}`;
     checkoutBtn.href = waLink(c.whatsapp, texto);
     checkoutBtn.target = "_blank";
     checkoutBtn.rel = "noopener";
