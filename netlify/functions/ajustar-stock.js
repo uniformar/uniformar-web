@@ -1,64 +1,73 @@
-const { uniformarStore, cargarBase, guardarBase, checkPassword, uid } = require("./_store.js");
+const {
+  uniformarStore,
+  cargarBase,
+  guardarBase,
+  checkPassword,
+  buscarProductoParaItem,
+  uid
+} = require("./_store.js");
+const { json, err, parseBody, requireMethod } = require("./_http.js");
 
-// Cambia el stock de UNA variante (color+talle) a un valor puntual, dejando
-// siempre un movimiento con motivo. Se usa para compras a proveedor, para
-// corregir un error, o para dar de baja una prenda dañada. El stock nunca
-// cambia sin que quede este registro.
 exports.handler = async function (event) {
-  if (event.httpMethod !== "POST") {
-    return { statusCode: 405, body: "Method not allowed" };
-  }
-  let body;
-  try {
-    body = JSON.parse(event.body || "{}");
-  } catch (e) {
-    return { statusCode: 400, body: JSON.stringify({ error: "JSON inválido" }) };
-  }
+  const badMethod = requireMethod(event, "POST");
+  if (badMethod) return badMethod;
+
+  const parsed = parseBody(event);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.body;
 
   const auth = checkPassword(body);
-  if (!auth.ok) return { statusCode: auth.status, body: JSON.stringify({ error: auth.error }) };
+  if (!auth.ok) return err(auth.status, auth.error);
 
-  const { productoId, colorNombre, talle, nuevoStock, motivo, tipo, costoUnitario } = body;
-  if (!productoId || !colorNombre || !talle || nuevoStock === undefined || nuevoStock === null || nuevoStock === "") {
-    return { statusCode: 400, body: JSON.stringify({ error: "Faltan datos para el ajuste" }) };
+  const { productoId, colorNombre, talle, nuevoStock, delta, motivo, tipo, costoUnitario } = body;
+  const tieneNuevo = nuevoStock !== undefined && nuevoStock !== null && nuevoStock !== "";
+  const tieneDelta = delta !== undefined && delta !== null && delta !== "";
+  if (!productoId || !talle || (!tieneNuevo && !tieneDelta)) {
+    return err(400, "Faltan datos para el ajuste");
   }
 
   try {
     const store = uniformarStore();
     const { productos, movimientos } = await cargarBase(store);
-    const prod = productos.find((p) => p.id === productoId);
+
+    const prod = buscarProductoParaItem(productos, { productoId, color: colorNombre });
     if (!prod) return err(404, "Producto no encontrado");
-    const color = (prod.colores || []).find((c) => c.nombre === colorNombre);
-    if (!color) return err(404, "Color no encontrado");
-    const talleObj = (color.talles || []).find((t) => t.talle === talle);
+    const talleObj = (prod.talles || []).find(
+      (t) => String(t.talle).toUpperCase() === String(talle).toUpperCase()
+    );
     if (!talleObj) return err(404, "Talle no encontrado");
 
     const anterior = Number(talleObj.stock) || 0;
-    const nuevo = Number(nuevoStock);
-    if (!Number.isFinite(nuevo) || nuevo < 0) return err(400, "El stock nuevo no es válido");
+    const nuevo = tieneNuevo ? Number(nuevoStock) : anterior + Number(delta);
+    if (!Number.isFinite(nuevo) || nuevo < 0) {
+      return err(400, "El stock resultante no puede ser negativo");
+    }
     const diff = nuevo - anterior;
+    const now = new Date().toISOString();
     talleObj.stock = nuevo;
+    prod.updatedAt = now;
 
-    // Si fue una compra, además de subir el stock actualizamos el costo del producto
     if (tipo === "COMPRA" && costoUnitario !== undefined && costoUnitario !== "" && Number(costoUnitario) >= 0) {
       prod.costo = Number(costoUnitario);
     }
 
-    movimientos.push({
-      id: uid("m"), fecha: new Date().toISOString(),
+    const mov = {
+      id: uid("m"),
+      fecha: now,
       tipo: tipo === "COMPRA" ? "COMPRA" : (diff >= 0 ? "AJUSTE_POSITIVO" : "AJUSTE_NEGATIVO"),
-      productoId: prod.id, productoNombre: prod.nombre, color: colorNombre, talle,
-      cantidad: diff, motivo: (motivo || "").trim() || (tipo === "COMPRA" ? "Compra a proveedor" : "Ajuste manual"),
+      productoId: prod.id,
+      productoNombre: prod.nombre,
+      color: prod.color || "",
+      talle: talleObj.talle,
+      cantidad: diff,
+      motivo: (motivo || "").trim() || (tipo === "COMPRA" ? "Compra a proveedor" : "Ajuste manual"),
       costoUnitario: tipo === "COMPRA" ? (Number(costoUnitario) || Number(prod.costo) || 0) : undefined
-    });
+    };
+    movimientos.push(mov);
 
     await guardarBase(store, { productos, movimientos });
-    return { statusCode: 200, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ok: true, stock: nuevo }) };
+    return json(200, { ok: true, stock: nuevo, movimiento: mov });
   } catch (e) {
-    return { statusCode: 500, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ error: "No se pudo ajustar el stock", detail: String((e && e.message) || e) }) };
-  }
-
-  function err(status, msg) {
-    return { statusCode: status, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ error: msg }) };
+    return err(500, "No se pudo ajustar el stock", e && e.message);
   }
 };

@@ -12,6 +12,7 @@ export const state = {
   categorias: [],
   mediaStats: { configInline: 0, productInline: 0, totalInline: 0, totalUrl: 0 },
   editing: null,
+  editingOriginalStocks: null,
   pw: "",
   loaded: false,
   cart: [],
@@ -44,13 +45,76 @@ export async function callAdminApi(path, payload = {}) {
   );
 }
 
+export async function saveConfigApi(configObj, successMsg = "Configuración guardada ✓") {
+  if (!state.loaded) {
+    toast("Todavía no se cargaron los datos. Recargá la página e intentá de nuevo.", true, true);
+    return false;
+  }
+  try {
+    const res = await callAdminApi("/api/save-config", { config: configObj });
+    state.config = res.config || configObj;
+    toast(successMsg);
+    return true;
+  } catch (err) {
+    toast(err.message || "No se pudo guardar la configuración.", true, true);
+    return false;
+  }
+}
+
+export async function saveProductApi(product, originalStocks = null, successMsg = "Producto guardado ✓") {
+  if (!state.loaded) {
+    toast("Todavía no se cargaron los datos. Recargá la página e intentá de nuevo.", true, true);
+    return null;
+  }
+  try {
+    const res = await callAdminApi("/api/save-product", {
+      action: "upsert",
+      product,
+      originalStocks
+    });
+    const saved = res.product;
+    const idx = state.products.findIndex((p) => p.id === saved.id);
+    if (idx >= 0) state.products[idx] = saved;
+    else state.products.push(saved);
+    if (Array.isArray(res.nuevosMovimientos) && res.nuevosMovimientos.length) {
+      state.movimientos.push(...res.nuevosMovimientos);
+    }
+    toast(successMsg);
+    return saved;
+  } catch (err) {
+    toast(err.message || "No se pudo guardar el producto.", true, true);
+    return null;
+  }
+}
+
+export async function deleteProductApi(id) {
+  if (!state.loaded) return false;
+  try {
+    await callAdminApi("/api/save-product", { action: "delete", id });
+    state.products = state.products.filter((p) => p.id !== id);
+    toast("Producto eliminado ✓");
+    return true;
+  } catch (err) {
+    toast(err.message || "No se pudo eliminar el producto.", true, true);
+    return false;
+  }
+}
+
+export async function reorderProductsApi(orderedIds) {
+  if (!state.loaded) return false;
+  try {
+    await callAdminApi("/api/reorder-products", { orderedIds });
+    toast("Orden actualizado ✓");
+    return true;
+  } catch (err) {
+    toast(err.message || "No se pudo guardar el orden.", true, true);
+    return false;
+  }
+}
+
 export async function saveAll(successMsg) {
   if (!state.loaded) {
-    toast(
-      "No se cargaron los datos actuales todavía, así que no puedo guardar (para evitar borrar algo sin querer). Recargá la página e intentá de nuevo.",
-      true,
-      true
-    );
+    toast("No se cargaron los datos actuales todavía. Recargá la página e intentá de nuevo.", true, true);
     return false;
   }
   try {

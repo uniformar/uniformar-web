@@ -84,6 +84,11 @@
   .mov-tipo.COMPRA { background:#DCF3E6; color:#155C3D; }
   .mov-tipo.AJUSTE_POSITIVO { background:#EFE9DF; color:#5A5044; }
   .mov-tipo.AJUSTE_NEGATIVO { background:#F6DAD4; color:#8A2A22; }
+  .mov-tipo.ANULACION_VENTA { background:#FADBD8; color:#922B21; }
+  .mov-tipo.CAMBIO_ENTRADA { background:#E8DAEF; color:#5B2C6F; }
+  .mov-tipo.CAMBIO_SALIDA { background:#D6EAF8; color:#1B4F72; }
+  .venta-row-recent { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 0; border-bottom:1px solid #EFE9DF; font-size:.88rem; }
+  .venta-row-recent.is-cancelled { background:#FAFAFA; padding:12px 10px; border-radius:10px; }
 
   .product-row {
     display:flex; align-items:center; gap:14px; padding: 12px 10px; border-bottom: 1px solid #EFE9DF;
@@ -189,18 +194,20 @@
     <!-- ============ VENTAS ============ -->
     <section class="tab-panel hidden" id="tab-ventas">
       <div class="panel">
-        <h2>Nueva venta</h2>
-        <p style="font-size:.85rem;color:var(--muted);margin-top:-8px;">Buscá el producto, elegí color, talle y cantidad, y agregalo al carrito. El stock se descuenta recién al confirmar la venta.</p>
-        <div class="venta-picker">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <h2 style="margin:0;">Nueva venta</h2>
+          <button class="btn btn-outline btn-sm" id="vp-cambio-suelto-btn" type="button">🔄 Registrar cambio de prenda</button>
+        </div>
+        <p style="font-size:.85rem;color:var(--muted);margin-top:-4px;">Elegí producto, talle y cantidad. El stock se descuenta recién al confirmar la venta. Abajo podés anular o cambiar cualquier venta reciente en un clic.</p>
+        <div class="venta-picker" style="grid-template-columns: 2.5fr 1fr 90px 110px auto;">
           <div class="field"><label>Producto</label><select id="vp-producto"></select></div>
-          <div class="field"><label>Color</label><select id="vp-color"></select></div>
           <div class="field"><label>Talle</label><select id="vp-talle"></select></div>
           <div class="field"><label>Cant.</label><input type="number" id="vp-cantidad" min="1" value="1"></div>
           <div class="field"><label>Precio</label><input type="number" id="vp-precio" min="0"></div>
-          <button class="btn btn-navy btn-sm" id="vp-add">+ Agregar</button>
+          <button class="btn btn-navy btn-sm" id="vp-add" type="button">+ Agregar</button>
         </div>
         <table class="cart-table" id="cart-table" style="display:none;">
-          <thead><tr><th>Producto</th><th>Color</th><th>Talle</th><th>Cant.</th><th>Precio</th><th>Subtotal</th><th></th></tr></thead>
+          <thead><tr><th>Producto</th><th>Talle</th><th>Cant.</th><th>Precio</th><th>Subtotal</th><th></th></tr></thead>
           <tbody id="cart-body"></tbody>
         </table>
         <div class="cart-total hidden" id="cart-total-wrap">Total: <span id="cart-total">$0</span></div>
@@ -240,16 +247,15 @@
           <div class="field"><label>Proveedor</label><input id="co-proveedor" list="proveedores-list" placeholder="Nombre del proveedor"><datalist id="proveedores-list"></datalist></div>
           <div class="field"><label>Fecha</label><input type="date" id="co-fecha"></div>
         </div>
-        <div class="venta-picker" style="grid-template-columns: 2fr 1fr 1fr 90px 110px auto;">
+        <div class="venta-picker" style="grid-template-columns: 2.5fr 1fr 90px 110px auto;">
           <div class="field"><label>Producto</label><select id="co-producto"></select></div>
-          <div class="field"><label>Color</label><select id="co-color"></select></div>
-          <div class="field"><label>Talle</label><select id="co-talle"></select></div>
+          <div class="field"><label>Talle</label><input id="co-talle" list="co-talles-list" placeholder="Ej: M"><datalist id="co-talles-list"></datalist></div>
           <div class="field"><label>Cant.</label><input type="number" id="co-cantidad" min="1" value="1"></div>
           <div class="field"><label>Costo unit.</label><input type="number" id="co-costo" min="0"></div>
-          <button class="btn btn-navy btn-sm" id="co-add">+ Agregar</button>
+          <button class="btn btn-navy btn-sm" id="co-add" type="button">+ Agregar</button>
         </div>
         <table class="cart-table" id="cocart-table" style="display:none;">
-          <thead><tr><th>Producto</th><th>Color</th><th>Talle</th><th>Cant.</th><th>Costo unit.</th><th>Subtotal</th><th></th></tr></thead>
+          <thead><tr><th>Producto</th><th>Talle</th><th>Cant.</th><th>Costo unit.</th><th>Subtotal</th><th></th></tr></thead>
           <tbody id="cocart-body"></tbody>
         </table>
         <div class="cart-total hidden" id="cocart-total-wrap">Total: <span id="cocart-total">$0</span></div>
@@ -274,13 +280,12 @@
       <div class="panel">
         <h2>Ajustar stock</h2>
         <p style="font-size:.85rem;color:var(--muted);margin-top:-8px;">Usalo para cargar una compra al proveedor, corregir un error o dar de baja una prenda dañada. Siempre queda registrado el motivo.</p>
-        <div class="venta-picker" style="grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto;">
+        <div class="venta-picker" style="grid-template-columns: 2.5fr 1fr 1fr 1fr auto;">
           <div class="field"><label>Producto</label><select id="aj-producto"></select></div>
-          <div class="field"><label>Color</label><select id="aj-color"></select></div>
           <div class="field"><label>Talle</label><select id="aj-talle"></select></div>
           <div class="field"><label>Stock actual</label><input id="aj-actual" disabled></div>
           <div class="field"><label>Stock nuevo</label><input type="number" id="aj-nuevo" min="0"></div>
-          <button class="btn btn-navy btn-sm" id="aj-confirmar">Guardar</button>
+          <button class="btn btn-navy btn-sm" id="aj-confirmar" type="button">Guardar</button>
         </div>
         <div class="field" style="margin-top:10px;"><label>Motivo</label><input id="aj-motivo" placeholder="Ej: Compra a proveedor, prenda dañada, corrección..."></div>
       </div>
@@ -338,9 +343,48 @@
       </div>
 
       <div class="panel">
-        <h2>Productos <span id="count-tag" style="color:var(--muted);font-weight:500;font-size:.85rem;"></span></h2>
-        <p style="font-size:.82rem;color:var(--muted);margin:-8px 0 14px;">El orden de esta lista es el orden en que se ven en la tienda. Usá las flechas para reordenar.</p>
-        <button class="btn btn-coral btn-sm" id="new-product-btn" style="margin-bottom:14px;">+ Nuevo producto</button>
+        <h2>Actualización masiva de precios</h2>
+        <p style="font-size:.85rem;color:var(--muted);margin-top:-8px;">Subí o bajá precios por porcentaje o monto fijo en todo el catálogo, o filtrando por categoría o tela. Siempre podés ver la vista previa antes de aplicar.</p>
+        <div class="row-4">
+          <div class="field"><label>Modo</label>
+            <select id="bp-modo">
+              <option value="porcentaje">Porcentaje (%)</option>
+              <option value="fijo">Monto fijo ($)</option>
+            </select>
+          </div>
+          <div class="field"><label>Valor (ej: 10 o -15)</label><input type="number" id="bp-valor" placeholder="Ej: 10"></div>
+          <div class="field"><label>Redondear a</label>
+            <select id="bp-redondeo">
+              <option value="500">$500</option>
+              <option value="1000">$1.000</option>
+              <option value="100">$100</option>
+              <option value="0">Sin redondeo</option>
+            </select>
+          </div>
+          <div class="field"><label>Categoría</label><select id="bp-categoria"><option value="">Todas</option></select></div>
+        </div>
+        <div class="row-2" style="align-items:center;">
+          <div class="field"><label>Tela</label><select id="bp-tela"><option value="">Todas</option></select></div>
+          <label style="display:flex;gap:8px;align-items:center;font-size:.85rem;color:var(--muted);">
+            <input type="checkbox" id="bp-oferta" checked> Si baja el precio, guardar el precio anterior (muestra etiqueta Oferta)
+          </label>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" id="bp-preview-btn" type="button">Ver vista previa</button>
+          <button class="btn btn-navy btn-sm" id="bp-apply-btn" type="button" disabled>Aplicar cambios</button>
+        </div>
+        <div id="bp-preview"></div>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+          <h2 style="margin:0;">Productos <span id="count-tag" style="color:var(--muted);font-weight:500;font-size:.85rem;"></span></h2>
+          <button class="btn btn-coral btn-sm" id="new-product-btn" type="button">+ Nuevo producto</button>
+        </div>
+        <p style="font-size:.82rem;color:var(--muted);margin:0 0 12px;">Cada ficha guarda una combinación Modelo + Color con sus talles directos. Usá las flechas para reordenar.</p>
+        <div class="field">
+          <input type="search" id="prod-search" placeholder="Buscar por nombre, color, tela o SKU…">
+        </div>
         <div id="product-list"></div>
       </div>
     </section>

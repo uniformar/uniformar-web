@@ -15,7 +15,7 @@ import {
 import { populateAjustePicker, renderMovimientos, renderRestockTable, initStockEvents } from "./stock.js";
 import { renderClientesPanel, renderClientesCards, updateClientesDatalist, initClientsEvents } from "./clients.js";
 import { renderCategoriasPanel, initCategoriesEvents } from "./categories.js";
-import { renderProductList, initProductsEvents } from "./products.js";
+import { renderProductList, populateBulkPriceFilters, initProductsEvents } from "./products.js";
 import { renderReportes, initReportsEvents } from "./reports.js";
 import { renderConfig, initSettingsEvents } from "./settings.js";
 import { initCsvImportEvents } from "./csv-import.js";
@@ -40,6 +40,7 @@ function initTabs() {
 function renderAllViews() {
   renderConfig();
   renderProductList();
+  populateBulkPriceFilters();
   renderDashboard();
   populateVentaPicker();
   populateAjustePicker();
@@ -82,6 +83,9 @@ async function loadAdminData() {
       $("#co-fecha").value = new Date().toISOString().slice(0, 10);
     }
     renderAllViews();
+    if (data.schemaMigratedNow) {
+      toast("Catálogo migrado automáticamente a estructura v2 con respaldo previo (backup_pre_schema_v2) ✓", false, true);
+    }
   } catch (err) {
     state.loaded = false;
     toast(

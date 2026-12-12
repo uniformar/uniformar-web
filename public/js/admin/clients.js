@@ -64,7 +64,7 @@ export function renderClientesPanel() {
     state.clientes
       .map((c, i) => {
         const deuda = Number(c.montoAdeudado) || 0;
-        const comprasCliente = state.ventas.filter((v) => v.clienteId === c.id);
+        const comprasCliente = state.ventas.filter((v) => !v.anulada && v.clienteId === c.id);
         const totalComprado = comprasCliente.reduce((s, v) => s + (v.total || 0), 0);
         return `
       <div class="product-row" data-clirow="${i}" style="flex-wrap:wrap;">

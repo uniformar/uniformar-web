@@ -1,13 +1,28 @@
-import { fmt, escHtml, escAttr, uid } from "../shared/format.js";
+import { fmt, escHtml, escAttr, norm, uid } from "../shared/format.js";
 import { $, $$, toast } from "../shared/ui.js";
-import { totalStock } from "../shared/stock.js";
-import { state, saveAll, notifyRefresh } from "./state.js";
+import { getProductTalles, totalStock, availableTalles } from "../shared/stock.js";
+import { state, saveProductApi, deleteProductApi, reorderProductsApi, callAdminApi, notifyRefresh } from "./state.js";
 import { uploadImageFile } from "./media.js";
+
+const COLOR_GRUPOS = [
+  "Negro", "Blanco", "Azul", "Celeste", "Turquesa", "Verde", "Rosa",
+  "Violeta", "Bordó", "Rojo", "Gris", "Beige", "Amarillo", "Naranja", "Estampado", "Otro"
+];
+
+const TELAS_SUGERIDAS = [
+  "Acrocel", "Batista", "Arciel", "Spandex / Elastizado", "Poplin", "Gabardina"
+];
 
 function blankProduct() {
   return {
     id: uid("p"),
+    schemaVersion: 2,
     nombre: "",
+    modeloBase: "",
+    color: "",
+    colorHex: "#05396C",
+    colorGrupo: "",
+    tela: "",
     sku: "",
     categoria: "Ambo",
     costo: "",
@@ -15,7 +30,7 @@ function blankProduct() {
     activo: true,
     destacado: false,
     imagenes: [],
-    colores: []
+    talles: [{ talle: "S", stock: 0, precio: "", precioAnterior: "" }]
   };
 }
 
@@ -26,124 +41,193 @@ export function renderProductList() {
     list.innerHTML = `<p style="color:var(--muted);">Todavía no cargaste productos. Tocá "+ Nuevo producto" para empezar.</p>`;
     return;
   }
-  list.innerHTML = state.products
-    .map(
-      (p, i) => `
-    <div class="product-row">
+
+  const qEl = $("#prod-search");
+  const q = qEl ? norm(qEl.value.trim()) : "";
+  const items = state.products
+    .map((p, origIdx) => ({ p, origIdx }))
+    .filter(({ p }) => {
+      if (!q) return true;
+      const hay = norm(`${p.nombre} ${p.modeloBase || ""} ${p.color || ""} ${p.colorGrupo || ""} ${p.tela || ""} ${p.categoria || ""} ${p.sku || ""}`);
+      return q.split(/\s+/).every((w) => hay.includes(w));
+    });
+
+  if (!items.length) {
+    list.innerHTML = `<p style="color:var(--muted);">No hay productos que coincidan con "${escHtml(qEl.value.trim())}".</p>`;
+    return;
+  }
+
+  const canReorder = !q;
+
+  list.innerHTML = items
+    .map(({ p, origIdx }) => {
+      const avail = availableTalles(p);
+      const tallesInfo = avail.length ? `Disponibles: ${avail.join(", ")}` : "Sin stock";
+      return `
+    <div class="product-row" style="flex-wrap:wrap;">
+      ${canReorder ? `
       <div style="display:flex;flex-direction:column;gap:2px;">
-        <button class="btn btn-outline btn-sm" style="padding:2px 8px;" data-moveup="${i}" type="button" ${i === 0 ? "disabled" : ""}>▲</button>
-        <button class="btn btn-outline btn-sm" style="padding:2px 8px;" data-movedown="${i}" type="button" ${i === state.products.length - 1 ? "disabled" : ""}>▼</button>
-      </div>
+        <button class="btn btn-outline btn-sm" style="padding:2px 8px;" data-moveup="${origIdx}" type="button" ${origIdx === 0 ? "disabled" : ""}>▲</button>
+        <button class="btn btn-outline btn-sm" style="padding:2px 8px;" data-movedown="${origIdx}" type="button" ${origIdx === state.products.length - 1 ? "disabled" : ""}>▼</button>
+      </div>` : ""}
       ${p.imagenes && p.imagenes[0] ? `<img src="${escAttr(p.imagenes[0])}" loading="lazy" alt="">` : `<div style="width:52px;height:52px;border-radius:8px;background:var(--arena);"></div>`}
-      <div style="flex:1;">
-        <span class="pname">${escHtml(p.nombre || "(sin nombre)")}</span>${p.activo === false ? '<span class="tag-off">Oculto</span>' : ""}
-        <div class="pmeta">${p.sku ? escHtml(p.sku) + " · " : ""}${escHtml(p.categoria || "—")} · Stock total: ${totalStock(p)} · ${(p.colores || []).length} color(es)${p.costo ? " · Costo: " + fmt.format(p.costo) : ""}</div>
+      <div style="flex:1;min-width:200px;">
+        <span class="pname">${escHtml(p.nombre || "(sin nombre)")}</span>
+        ${p.activo === false ? '<span class="tag-off">Oculto</span>' : ""}
+        ${p.color ? `<span class="swatch-dot" style="display:inline-block;vertical-align:middle;margin-left:6px;background:${escAttr(p.colorHex || "#05396C")}" title="${escAttr(p.color)}"></span>` : ""}
+        <div class="pmeta">
+          ${p.sku ? escHtml(p.sku) + " · " : ""}${escHtml(p.categoria || "—")}${p.tela ? " · " + escHtml(p.tela) : ""} · Stock: <strong>${totalStock(p)}</strong> (${escHtml(tallesInfo)})${p.costo ? " · Costo: " + fmt.format(p.costo) : ""}
+        </div>
       </div>
-      <button class="btn btn-outline btn-sm" data-edit="${escAttr(p.id)}" type="button">Editar</button>
-      <button class="btn btn-danger btn-sm" data-del="${escAttr(p.id)}" type="button">Eliminar</button>
-    </div>`
-    )
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn btn-outline btn-sm" data-edit="${escAttr(p.id)}" type="button">Editar</button>
+        <button class="btn btn-outline btn-sm" data-dup="${escAttr(p.id)}" type="button" title="Crear otro color de este modelo">Duplicar color</button>
+        <button class="btn btn-danger btn-sm" data-del="${escAttr(p.id)}" type="button">Eliminar</button>
+      </div>
+    </div>`;
+    })
     .join("");
+
   $$("[data-edit]", list).forEach((b) => b.addEventListener("click", () => openProductModal(b.getAttribute("data-edit"))));
+  $$("[data-dup]", list).forEach((b) => b.addEventListener("click", () => duplicateAsNewColor(b.getAttribute("data-dup"))));
   $$("[data-del]", list).forEach((b) => b.addEventListener("click", () => deleteProduct(b.getAttribute("data-del"))));
   $$("[data-moveup]", list).forEach((b) => b.addEventListener("click", () => moveProduct(+b.getAttribute("data-moveup"), -1)));
   $$("[data-movedown]", list).forEach((b) => b.addEventListener("click", () => moveProduct(+b.getAttribute("data-movedown"), 1)));
 }
 
-function moveProduct(index, dir) {
+async function moveProduct(index, dir) {
   const j = index + dir;
   if (j < 0 || j >= state.products.length) return;
   [state.products[index], state.products[j]] = [state.products[j], state.products[index]];
   renderProductList();
-  saveAll("Orden actualizado ✓");
+  await reorderProductsApi(state.products.map((p) => p.id));
 }
 
-function deleteProduct(id) {
+async function deleteProduct(id) {
   const p = state.products.find((x) => x.id === id);
   if (!p) return;
   if (!confirm(`¿Eliminar "${p.nombre}"? Esta acción no se puede deshacer.`)) return;
-  state.products = state.products.filter((x) => x.id !== id);
-  notifyRefresh("products");
-  saveAll("Producto eliminado ✓");
+  const ok = await deleteProductApi(id);
+  if (ok) notifyRefresh("products");
+}
+
+function duplicateAsNewColor(id) {
+  const orig = state.products.find((x) => x.id === id);
+  if (!orig) return;
+  const base = orig.modeloBase || orig.nombre;
+  state.editing = {
+    id: uid("p"),
+    schemaVersion: 2,
+    nombre: `${base} ()`,
+    modeloBase: base,
+    color: "",
+    colorHex: "#05396C",
+    colorGrupo: "",
+    tela: orig.tela || "",
+    sku: "",
+    categoria: orig.categoria || "Ambo",
+    costo: orig.costo || "",
+    descripcion: orig.descripcion || "",
+    activo: true,
+    destacado: false,
+    imagenes: [],
+    talles: getProductTalles(orig).map((t) => ({
+      talle: t.talle,
+      stock: 0,
+      precio: t.precio || "",
+      precioAnterior: ""
+    }))
+  };
+  state.editingOriginalStocks = null;
+  renderProductModal();
+  toast("Duplicado con stock en 0. Completá el color, cargá fotos y guardá.");
 }
 
 function openProductModal(id) {
-  state.editing = id
-    ? JSON.parse(JSON.stringify(state.products.find((p) => p.id === id)))
-    : blankProduct();
+  if (id) {
+    const found = state.products.find((p) => p.id === id);
+    if (!found) return;
+    state.editing = JSON.parse(JSON.stringify(found));
+    const origMap = {};
+    getProductTalles(found).forEach((t) => {
+      origMap[String(t.talle || "").toUpperCase()] = Number(t.stock) || 0;
+    });
+    state.editingOriginalStocks = origMap;
+  } else {
+    state.editing = blankProduct();
+    state.editingOriginalStocks = null;
+  }
   renderProductModal();
 }
 
 export function closeProductModal() {
   $("#modal-root").innerHTML = "";
   state.editing = null;
+  state.editingOriginalStocks = null;
 }
 
 function syncFieldsToEditing() {
   const p = state.editing;
   if (!p) return;
-  const nombreEl = $("#p-nombre"), skuEl = $("#p-sku"), catEl = $("#p-categoria"),
-    costoEl = $("#p-costo"), descEl = $("#p-desc"), activoEl = $("#p-activo"), destEl = $("#p-destacado");
-  if (nombreEl) p.nombre = nombreEl.value;
-  if (skuEl) p.sku = skuEl.value;
-  if (catEl) p.categoria = catEl.value;
-  if (costoEl) p.costo = costoEl.value;
-  if (descEl) p.descripcion = descEl.value;
+  const setVal = (sel, prop) => { const el = $(sel); if (el) p[prop] = el.value; };
+  setVal("#p-nombre", "nombre");
+  setVal("#p-modelobase", "modeloBase");
+  setVal("#p-color", "color");
+  setVal("#p-colorhex", "colorHex");
+  setVal("#p-colorgrupo", "colorGrupo");
+  setVal("#p-tela", "tela");
+  setVal("#p-sku", "sku");
+  setVal("#p-categoria", "categoria");
+  setVal("#p-costo", "costo");
+  setVal("#p-desc", "descripcion");
+  const activoEl = $("#p-activo"), destEl = $("#p-destacado");
   if (activoEl) p.activo = activoEl.checked;
   if (destEl) p.destacado = destEl.checked;
-  $$(".color-block").forEach((block, ci) => {
-    if (!p.colores[ci]) return;
-    const nombreC = $(".c-nombre", block), hexC = $(".c-hex", block);
-    if (nombreC) p.colores[ci].nombre = nombreC.value;
-    if (hexC) p.colores[ci].hex = hexC.value;
-    $$(".talle-row", block).forEach((row, ti) => {
-      if (!p.colores[ci].talles[ti]) return;
-      const tt = $(".t-talle", row), ts = $(".t-stock", row), tp = $(".t-precio", row);
-      if (tt) p.colores[ci].talles[ti].talle = tt.value;
-      if (ts) p.colores[ci].talles[ti].stock = ts.value;
-      if (tp) p.colores[ci].talles[ti].precio = tp.value;
-    });
-  });
+
+  const rows = $$(".talle-row");
+  if (rows.length) {
+    p.talles = rows.map((row) => ({
+      talle: $(".t-talle", row).value,
+      stock: $(".t-stock", row).value,
+      precio: $(".t-precio", row).value,
+      precioAnterior: $(".t-precio-ant", row).value
+    }));
+  }
 }
 
-function saveProductFromModal() {
+async function saveProductFromModal() {
+  syncFieldsToEditing();
   const p = state.editing;
-  p.nombre = $("#p-nombre").value.trim();
-  p.sku = $("#p-sku").value.trim();
-  p.categoria = $("#p-categoria").value.trim();
-  p.costo = Number($("#p-costo").value) || 0;
-  p.descripcion = $("#p-desc").value.trim();
-  p.activo = $("#p-activo").checked;
-  p.destacado = $("#p-destacado").checked;
-
+  p.nombre = (p.nombre || "").trim();
   if (!p.nombre) { toast("Ponele un nombre al producto", true); return; }
 
-  p.colores = $$(".color-block")
-    .map((block) => {
-      const nombre = $(".c-nombre", block).value.trim();
-      const hex = $(".c-hex", block).value;
-      const talles = $$(".talle-row", block)
-        .map((row) => ({
-          talle: $(".t-talle", row).value.trim(),
-          stock: Number($(".t-stock", row).value) || 0,
-          precio: Number($(".t-precio", row).value) || 0
-        }))
-        .filter((t) => t.talle);
-      return { nombre, hex, talles };
-    })
-    .filter((c) => c.nombre);
+  p.talles = (p.talles || [])
+    .map((t) => ({
+      talle: String(t.talle || "").trim(),
+      stock: Math.max(0, Number(t.stock) || 0),
+      precio: Math.max(0, Number(t.precio) || 0),
+      precioAnterior: Math.max(0, Number(t.precioAnterior) || 0)
+    }))
+    .filter((t) => t.talle);
 
-  const idx = state.products.findIndex((x) => x.id === p.id);
-  if (idx >= 0) state.products[idx] = p;
-  else state.products.push(p);
+  const btn = $("#p-save");
+  btn.disabled = true;
+  btn.textContent = "Guardando…";
 
-  closeProductModal();
-  notifyRefresh("products");
-  saveAll("Producto guardado ✓");
+  const saved = await saveProductApi(p, state.editingOriginalStocks, "Producto guardado ✓");
+  if (saved) {
+    closeProductModal();
+    notifyRefresh("products");
+  } else {
+    btn.disabled = false;
+    btn.textContent = "Guardar producto";
+  }
 }
 
 function renderProductModal() {
   const p = state.editing;
+  const esEdicion = !!(p.id && state.products.some((x) => x.id === p.id));
+
   const imgsHtml = (p.imagenes || [])
     .map(
       (im, i) => `
@@ -159,29 +243,15 @@ function renderProductModal() {
     )
     .join("");
 
-  const coloresHtml = (p.colores || [])
+  const tallesHtml = (p.talles || [])
     .map(
-      (c, ci) => `
-    <div class="color-block" data-color-idx="${ci}">
-      <div class="color-head">
-        <div class="field" style="flex:1;margin:0;"><label>Nombre del color</label><input class="c-nombre" value="${escAttr(c.nombre || "")}" placeholder="Ej: Celeste"></div>
-        <div class="field" style="width:90px;margin:0;"><label>Muestra</label><input type="color" class="c-hex" value="${escAttr(c.hex || "#05396C")}" style="padding:4px;height:42px;"></div>
-        <button class="btn btn-danger btn-sm" data-rmcolor="${ci}" type="button">Quitar color</button>
-      </div>
-      <div class="talles-wrap">
-        ${(c.talles || [])
-          .map(
-            (t, ti) => `
-          <div class="talle-row" data-talle-idx="${ti}">
-            <input class="t-talle" list="talles-list" placeholder="Talle" value="${escAttr(t.talle || "")}">
-            <input class="t-stock" type="number" min="0" placeholder="Stock" value="${escAttr(t.stock ?? "")}">
-            <input class="t-precio" type="number" min="0" placeholder="Precio $" value="${escAttr(t.precio ?? "")}">
-            <button class="btn btn-danger btn-sm" data-rmtalle="${ti}" type="button">✕</button>
-          </div>`
-          )
-          .join("")}
-      </div>
-      <button class="btn btn-outline btn-sm" data-addtalle="${ci}" type="button" style="margin-top:6px;">+ Agregar talle</button>
+      (t, ti) => `
+    <div class="talle-row" data-talle-idx="${ti}">
+      <input class="t-talle" list="talles-list" placeholder="Talle" value="${escAttr(t.talle || "")}">
+      <input class="t-stock" type="number" min="0" placeholder="Stock" value="${escAttr(t.stock ?? "")}">
+      <input class="t-precio" type="number" min="0" placeholder="Precio $" value="${escAttr(t.precio ?? "")}">
+      <input class="t-precio-ant" type="number" min="0" placeholder="Antes $ (oferta)" value="${escAttr(t.precioAnterior || "")}" style="width:125px;">
+      <button class="btn btn-danger btn-sm" data-rmtalle="${ti}" type="button">✕</button>
     </div>`
     )
     .join("");
@@ -193,37 +263,59 @@ function renderProductModal() {
     .map((n) => `<option>${escHtml(n)}</option>`)
     .join("");
 
+  const grupoOptions = `<option value="">Automático</option>` +
+    COLOR_GRUPOS.map((g) => `<option value="${escAttr(g)}" ${p.colorGrupo === g ? "selected" : ""}>${escHtml(g)}</option>`).join("");
+
+  const telasDatalist = TELAS_SUGERIDAS.map((t) => `<option value="${escAttr(t)}">`).join("");
+
   $("#modal-root").innerHTML = `
   <div class="modal-overlay" id="p-overlay">
-    <div class="modal" style="grid-template-columns:1fr;max-width:720px;">
+    <div class="modal" style="grid-template-columns:1fr;max-width:740px;">
       <button class="modal-close" id="p-close" type="button">✕</button>
-      <div class="modal-body" style="padding:30px;">
-        <h2 style="margin-bottom:6px;">${p.id && state.products.some((x) => x.id === p.id) ? "Editar producto" : "Nuevo producto"}</h2>
+      <div class="modal-body" style="padding:28px;">
+        <h2 style="margin-bottom:4px;">${esEdicion ? "Editar producto" : "Nuevo producto"}</h2>
+
         <div class="row-2">
-          <div class="field"><label>Nombre</label><input id="p-nombre" value="${escAttr(p.nombre || "")}" placeholder="Ej: Ambo Clásico"></div>
-          <div class="field"><label>SKU / código (opcional)</label><input id="p-sku" value="${escAttr(p.sku || "")}" placeholder="Ej: AMB-001"></div>
+          <div class="field"><label>Nombre en tienda</label><input id="p-nombre" value="${escAttr(p.nombre || "")}" placeholder="Ej: Ambo Yazmin (Azul Francia / Rosa)"></div>
+          <div class="field"><label>Modelo base <span style="font-weight:400;color:var(--muted);">(vincula otros colores)</span></label><input id="p-modelobase" value="${escAttr(p.modeloBase || "")}" placeholder="Ej: Ambo Yazmin"></div>
         </div>
+
         <div class="row-3">
-          <div class="field"><label>Categoría</label><input id="p-categoria" list="cats-list" value="${escAttr(p.categoria || "")}" placeholder="Ambo, Chaqueta, Pantalón…"><datalist id="cats-list">${catOptions}</datalist></div>
-          <div class="field"><label>Costo (opcional)</label><input id="p-costo" type="number" min="0" value="${escAttr(p.costo || "")}" placeholder="$"></div>
+          <div class="field"><label>Color / Combinación</label><input id="p-color" value="${escAttr(p.color || "")}" placeholder="Ej: Azul Francia / Rosa"></div>
+          <div class="field"><label>Familia de color (filtro)</label><select id="p-colorgrupo">${grupoOptions}</select></div>
+          <div class="field"><label>Muestra</label><input type="color" id="p-colorhex" value="${escAttr(p.colorHex || "#05396C")}" style="padding:4px;height:42px;"></div>
+        </div>
+
+        <div class="row-3">
+          <div class="field"><label>Categoría</label><input id="p-categoria" list="cats-list" value="${escAttr(p.categoria || "")}" placeholder="Ambo, Chaqueta…"><datalist id="cats-list">${catOptions}</datalist></div>
+          <div class="field"><label>Tela (opcional)</label><input id="p-tela" list="telas-list" value="${escAttr(p.tela || "")}" placeholder="Ej: Acrocel, Batista…"><datalist id="telas-list">${telasDatalist}</datalist></div>
+          <div class="field"><label>Costo $ (opcional)</label><input id="p-costo" type="number" min="0" value="${escAttr(p.costo || "")}" placeholder="$"></div>
+        </div>
+
+        <div class="row-2">
+          <div class="field"><label>SKU / código (opcional)</label><input id="p-sku" value="${escAttr(p.sku || "")}" placeholder="Ej: YAZ-AZR"></div>
           <div class="field" style="align-self:end;">
             <label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="p-activo" ${p.activo !== false ? "checked" : ""}> Visible en la tienda</label>
             <label style="display:flex;gap:6px;align-items:center;margin-top:6px;"><input type="checkbox" id="p-destacado" ${p.destacado ? "checked" : ""}> Destacado</label>
           </div>
         </div>
-        <div class="field"><label>Descripción</label><textarea id="p-desc" placeholder="Tela, calce, detalles...">${escHtml(p.descripcion || "")}</textarea></div>
+
+        <div class="field"><label>Descripción</label><textarea id="p-desc" placeholder="Calce, bolsillos, detalles de confección...">${escHtml(p.descripcion || "")}</textarea></div>
 
         <div class="field">
-          <label>Fotos <span style="font-weight:400;color:var(--muted);">(la primera es la portada — se suben optimizadas)</span></label>
+          <label>Fotos <span style="font-weight:400;color:var(--muted);">(la primera es la portada — se guardan optimizadas)</span></label>
           <div class="imgs-grid" id="imgs-grid">${imgsHtml}</div>
           <label class="upload-box" id="p-upload-label">📷 Subir foto(s)<input type="file" id="p-img-input" accept="image/*" multiple style="display:none;"></label>
         </div>
 
         <div class="field">
-          <label>Colores, talles, stock y precio <span style="font-weight:400;color:var(--muted);">(el stock inicial se carga acá; los cambios posteriores mejor hacerlos desde "Stock" para que quede el motivo registrado)</span></label>
+          <label>Talles, stock y precio <span style="font-weight:400;color:var(--muted);">(si no tocás el stock acá, se preserva cualquier venta reciente de otro dispositivo)</span></label>
           <datalist id="talles-list"><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option></datalist>
-          <div id="colores-wrap">${coloresHtml}</div>
-          <button class="btn btn-outline btn-sm" id="add-color-btn" type="button" style="margin-top:8px;">+ Agregar color</button>
+          <div class="talles-wrap">${tallesHtml}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <button class="btn btn-outline btn-sm" id="add-talle-btn" type="button">+ Agregar talle</button>
+            <button class="btn btn-outline btn-sm" id="add-curve-btn" type="button">+ Curva XS a XXL</button>
+          </div>
         </div>
 
         <div style="display:flex; gap:10px; margin-top:10px;">
@@ -277,41 +369,114 @@ function renderProductModal() {
     })
   );
 
-  $("#add-color-btn").addEventListener("click", () => {
+  $("#add-talle-btn").addEventListener("click", () => {
     syncFieldsToEditing();
-    p.colores.push({ nombre: "", hex: "#05396C", talles: [{ talle: "", stock: "", precio: "" }] });
+    const lastPrice = p.talles.length ? p.talles[p.talles.length - 1].precio : "";
+    p.talles.push({ talle: "", stock: 0, precio: lastPrice, precioAnterior: "" });
     renderProductModal();
   });
-  $$("[data-rmcolor]").forEach((b) =>
-    b.addEventListener("click", () => {
-      syncFieldsToEditing();
-      p.colores.splice(+b.getAttribute("data-rmcolor"), 1);
-      renderProductModal();
-    })
-  );
-  $$("[data-addtalle]").forEach((b) =>
-    b.addEventListener("click", () => {
-      syncFieldsToEditing();
-      p.colores[+b.getAttribute("data-addtalle")].talles.push({ talle: "", stock: "", precio: "" });
-      renderProductModal();
-    })
-  );
-  $$(".color-block").forEach((block) => {
-    const ci = +block.getAttribute("data-color-idx");
-    $$("[data-rmtalle]", block).forEach((b) =>
-      b.addEventListener("click", () => {
-        syncFieldsToEditing();
-        p.colores[ci].talles.splice(+b.getAttribute("data-rmtalle"), 1);
-        renderProductModal();
-      })
-    );
+
+  $("#add-curve-btn").addEventListener("click", () => {
+    syncFieldsToEditing();
+    const refPrice = (p.talles.find((t) => Number(t.precio) > 0) || {}).precio || "";
+    const precioStr = prompt("Precio base para los talles nuevos (dejá vacío si lo completás después):", String(refPrice));
+    if (precioStr === null) return;
+    const precio = Number(precioStr) || 0;
+    const existing = new Set((p.talles || []).map((t) => String(t.talle || "").trim().toUpperCase()));
+    ["XS", "S", "M", "L", "XL", "XXL"].forEach((sz) => {
+      if (!existing.has(sz)) {
+        p.talles.push({ talle: sz, stock: 0, precio: precio || "", precioAnterior: "" });
+      }
+    });
+    renderProductModal();
   });
+
+  $$("[data-rmtalle]").forEach((b) =>
+    b.addEventListener("click", () => {
+      syncFieldsToEditing();
+      p.talles.splice(+b.getAttribute("data-rmtalle"), 1);
+      renderProductModal();
+    })
+  );
 
   $("#p-save").addEventListener("click", saveProductFromModal);
 }
 
+/* ---------------- ACTUALIZACIÓN MASIVA DE PRECIOS ---------------- */
+export function populateBulkPriceFilters() {
+  const catSel = $("#bp-categoria");
+  const telaSel = $("#bp-tela");
+  if (!catSel || !telaSel) return;
+  const cats = [...new Set(state.products.map((p) => p.categoria).filter(Boolean))].sort();
+  const telas = [...new Set(state.products.map((p) => p.tela).filter(Boolean))].sort();
+  catSel.innerHTML = `<option value="">Todas las categorías</option>` + cats.map((c) => `<option value="${escAttr(c)}">${escHtml(c)}</option>`).join("");
+  telaSel.innerHTML = `<option value="">Todas las telas</option>` + telas.map((t) => `<option value="${escAttr(t)}">${escHtml(t)}</option>`).join("");
+}
+
+function getBulkPricePayload(preview) {
+  return {
+    modo: $("#bp-modo").value,
+    valor: Number($("#bp-valor").value),
+    redondeo: Number($("#bp-redondeo").value) || 0,
+    categoria: $("#bp-categoria").value,
+    tela: $("#bp-tela").value,
+    marcarOferta: $("#bp-oferta").checked,
+    preview
+  };
+}
+
+async function runBulkPrice(preview) {
+  const payload = getBulkPricePayload(preview);
+  if (!Number.isFinite(payload.valor) || payload.valor === 0) {
+    toast("Ingresá un porcentaje o monto distinto de 0 (ej: 10 o -15).", true);
+    return;
+  }
+  const box = $("#bp-preview");
+  try {
+    const res = await callAdminApi("/api/bulk-price-update", payload);
+    if (preview) {
+      if (!res.variantesAfectadas) {
+        box.innerHTML = `<p style="color:var(--muted);font-size:.85rem;">Ningún producto coincide con ese filtro.</p>`;
+        $("#bp-apply-btn").disabled = true;
+        return;
+      }
+      const rows = (res.ejemplos || [])
+        .map((e) => `<li>${escHtml(e.producto)} (${escHtml(e.talle)}): ${fmt.format(e.anterior)} → <strong>${fmt.format(e.nuevo)}</strong></li>`)
+        .join("");
+      box.innerHTML = `
+        <div style="background:var(--color-gray-50);padding:12px 14px;border-radius:10px;font-size:.85rem;margin-top:10px;">
+          <strong>Se actualizarán ${res.productosAfectados} producto(s) (${res.variantesAfectadas} talles).</strong>
+          <ul style="margin:6px 0 0 18px;padding:0;">${rows}</ul>
+        </div>`;
+      $("#bp-apply-btn").disabled = false;
+    } else {
+      if (res.products) state.products = res.products;
+      box.innerHTML = "";
+      $("#bp-apply-btn").disabled = true;
+      $("#bp-valor").value = "";
+      notifyRefresh("products");
+      toast(`Precios actualizados en ${res.productosAfectados} producto(s) ✓`);
+    }
+  } catch (err) {
+    toast(err.message || "Error al actualizar precios", true, true);
+  }
+}
+
 export function initProductsEvents() {
   $("#new-product-btn").addEventListener("click", () => openProductModal(null));
+  const searchEl = $("#prod-search");
+  if (searchEl) searchEl.addEventListener("input", renderProductList);
+
+  const previewBtn = $("#bp-preview-btn");
+  const applyBtn = $("#bp-apply-btn");
+  if (previewBtn) previewBtn.addEventListener("click", () => runBulkPrice(true));
+  if (applyBtn) {
+    applyBtn.addEventListener("click", () => {
+      if (!confirm("¿Confirmás aplicar esta actualización masiva de precios?")) return;
+      runBulkPrice(false);
+    });
+  }
+
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && state.editing) closeProductModal();
   });

@@ -1,5 +1,6 @@
 import { fmt, escHtml, escAttr, uid, esDelMesActual, esDelDiaActual, formatDate } from "../shared/format.js";
 import { $, $$, toast } from "../shared/ui.js";
+import { getProductTalles } from "../shared/stock.js";
 import { state, callAdminApi, notifyRefresh } from "./state.js";
 
 export function populateCompraPicker() {
@@ -7,8 +8,8 @@ export function populateCompraPicker() {
   sel.innerHTML =
     `<option value="">Elegí un producto…</option>` +
     state.products.map((p) => `<option value="${escAttr(p.id)}">${escHtml(p.nombre)}</option>`).join("");
-  $("#co-color").innerHTML = "";
-  $("#co-talle").innerHTML = "";
+  $("#co-talle").value = "";
+  $("#co-talles-list").innerHTML = "";
   $("#co-costo").value = "";
 }
 
@@ -21,7 +22,7 @@ export function renderCartCompra() {
     .map(
       (i, idx) => `
     <tr>
-      <td>${escHtml(i.productoNombre)}</td><td>${escHtml(i.colorNombre)}</td><td>${escHtml(i.talle)}</td><td>${i.cantidad}</td>
+      <td>${escHtml(i.productoNombre)}</td><td>${escHtml(i.talle)}</td><td>${i.cantidad}</td>
       <td>${fmt.format(i.costoUnitario)}</td><td>${fmt.format(i.costoUnitario * i.cantidad)}</td>
       <td><button class="btn btn-danger btn-sm" data-rmcocart="${idx}" type="button">✕</button></td>
     </tr>`
@@ -59,7 +60,7 @@ export function renderComprasRecientes() {
         .map(
           (c) => `
       <div class="venta-row-recent">
-        <span>${escHtml(formatDate(c.fecha))} — ${escHtml(c.proveedorNombre)} — ${(c.items || []).map((i) => `${escHtml(i.productoNombre)} (${escHtml(i.color)}/${escHtml(i.talle)}) x${i.cantidad}`).join(", ")}</span>
+        <span>${escHtml(formatDate(c.fecha))} — ${escHtml(c.proveedorNombre)} — ${(c.items || []).map((i) => `${escHtml(i.productoNombre)} (${escHtml(i.talle)}) x${i.cantidad}`).join(", ")}</span>
         <strong>${fmt.format(c.total)}</strong>
       </div>`
         )
@@ -127,31 +128,29 @@ export function renderProveedoresPanel() {
 export function initPurchasesEvents() {
   $("#co-producto").addEventListener("change", () => {
     const p = state.products.find((x) => x.id === $("#co-producto").value);
-    const colorSel = $("#co-color");
-    colorSel.innerHTML = (p ? p.colores || [] : [])
-      .map((c) => `<option value="${escAttr(c.nombre)}">${escHtml(c.nombre)}</option>`)
+    const talles = getProductTalles(p);
+    $("#co-talles-list").innerHTML = talles
+      .map((t) => `<option value="${escAttr(t.talle)}">Stock actual: ${t.stock}</option>`)
       .join("");
-    colorSel.dispatchEvent(new Event("change"));
+    $("#co-talle").value = talles[0] ? talles[0].talle : "";
     $("#co-costo").value = p && p.costo ? p.costo : "";
-  });
-
-  $("#co-color").addEventListener("change", () => {
-    const p = state.products.find((x) => x.id === $("#co-producto").value);
-    const c = p && (p.colores || []).find((cc) => cc.nombre === $("#co-color").value);
-    $("#co-talle").innerHTML = (c ? c.talles || [] : [])
-      .map((t) => `<option value="${escAttr(t.talle)}">${escHtml(t.talle)} (stock actual: ${t.stock})</option>`)
-      .join("");
   });
 
   $("#co-add").addEventListener("click", () => {
     const p = state.products.find((x) => x.id === $("#co-producto").value);
     if (!p) { toast("Elegí un producto", true); return; }
-    const colorNombre = $("#co-color").value;
-    const talle = $("#co-talle").value;
-    if (!colorNombre || !talle) { toast("Elegí color y talle", true); return; }
+    const talle = $("#co-talle").value.trim();
+    if (!talle) { toast("Indicá el talle", true); return; }
     const cantidad = Number($("#co-cantidad").value) || 1;
     const costoUnitario = Number($("#co-costo").value) || 0;
-    state.cartCompra.push({ productoId: p.id, productoNombre: p.nombre, colorNombre, talle, cantidad, costoUnitario });
+    state.cartCompra.push({
+      productoId: p.id,
+      productoNombre: p.nombre,
+      colorNombre: p.color || "",
+      talle,
+      cantidad,
+      costoUnitario
+    });
     renderCartCompra();
   });
 
@@ -172,10 +171,16 @@ export function initPurchasesEvents() {
       state.proveedores = data.proveedores;
       data.compra.items.forEach((it) => {
         const p = state.products.find((x) => x.id === it.productoId);
-        const c = p && (p.colores || []).find((cc) => cc.nombre === it.color);
-        const t = c && (c.talles || []).find((tt) => tt.talle === it.talle);
-        if (t) t.stock += it.cantidad;
-        if (p) p.costo = it.costoUnitario;
+        if (p) {
+          let t = getProductTalles(p).find((tt) => String(tt.talle).toUpperCase() === String(it.talle).toUpperCase());
+          if (!t) {
+            const precioRef = (p.talles && p.talles[0] && p.talles[0].precio) || 0;
+            t = { talle: it.talle, stock: 0, precio: precioRef, precioAnterior: 0 };
+            p.talles.push(t);
+          }
+          t.stock += it.cantidad;
+          p.costo = it.costoUnitario;
+        }
         state.movimientos.push({
           tipo: "COMPRA",
           productoNombre: it.productoNombre,

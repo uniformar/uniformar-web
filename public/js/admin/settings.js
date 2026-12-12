@@ -1,5 +1,5 @@
 import { $, toast } from "../shared/ui.js";
-import { state, saveAll } from "./state.js";
+import { state, saveConfigApi } from "./state.js";
 import { uploadImageFile } from "./media.js";
 
 export function renderConfig() {
@@ -44,8 +44,8 @@ export function initSettingsEvents() {
   linkColorPair("#cfg-colorprimario", "#cfg-colorprimario-hex");
   linkColorPair("#cfg-coloracento", "#cfg-coloracento-hex");
 
-  $("#save-config-btn").addEventListener("click", () => {
-    state.config = {
+  $("#save-config-btn").addEventListener("click", async () => {
+    const nextConfig = {
       ...state.config,
       nombreTienda: $("#cfg-nombre").value.trim() || "UniformAR",
       whatsapp: $("#cfg-whatsapp").value.replace(/\D/g, ""),
@@ -56,7 +56,7 @@ export function initSettingsEvents() {
       horarios: $("#cfg-horarios").value.trim(),
       metodosPago: $("#cfg-metodospago").value.trim()
     };
-    saveAll("Datos de contacto guardados ✓");
+    await saveConfigApi(nextConfig, "Datos de contacto guardados ✓");
     renderConfig();
   });
 
@@ -96,7 +96,6 @@ export function initSettingsEvents() {
     const file = e.target.files[0];
     if (!file) return;
     try {
-      // JPEG 0.85 en vez de PNG evita banners de varios megabytes
       const url = await uploadImageFile(file, { maxDim: 1400, mime: "image/jpeg", quality: 0.85 });
       state.config.bannerDataUrl = url;
       renderConfig();
@@ -112,8 +111,8 @@ export function initSettingsEvents() {
     toast('Banner quitado. Tocá "Guardar apariencia" para publicarlo.');
   });
 
-  $("#save-apariencia-btn").addEventListener("click", () => {
-    state.config = {
+  $("#save-apariencia-btn").addEventListener("click", async () => {
+    const nextConfig = {
       ...state.config,
       heroTitulo: $("#cfg-herotitulo").value.trim() || "UNIFORMAR",
       heroTagline: $("#cfg-herotag").value.trim(),
@@ -121,7 +120,7 @@ export function initSettingsEvents() {
       colorAcento: $("#cfg-coloracento-hex").value.trim() || "#00AEEF",
       mostrarPrecios: $("#cfg-mostrarprecios").checked
     };
-    saveAll("Apariencia guardada ✓");
+    await saveConfigApi(nextConfig, "Apariencia guardada ✓");
     renderConfig();
   });
 }

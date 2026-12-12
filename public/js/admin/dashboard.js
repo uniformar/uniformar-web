@@ -1,19 +1,35 @@
 import { fmt, escHtml, esDelMesActual, formatDateTime } from "../shared/format.js";
 import { $ } from "../shared/ui.js";
+import { getProductTalles } from "../shared/stock.js";
 import { state } from "./state.js";
+
+const MOV_LABELS = {
+  VENTA: "VENTA",
+  COMPRA: "COMPRA",
+  AJUSTE_POSITIVO: "AJUSTE +",
+  AJUSTE_NEGATIVO: "AJUSTE −",
+  ANULACION_VENTA: "ANULACIÓN",
+  CAMBIO_ENTRADA: "CAMBIO IN",
+  CAMBIO_SALIDA: "CAMBIO OUT"
+};
+
+export function movLabel(tipo) {
+  return MOV_LABELS[tipo] || String(tipo || "").replace("_", " ");
+}
 
 export function movRowHtml(m) {
   const fecha = formatDateTime(m.fecha);
   const signo = m.cantidad > 0 ? "+" : "";
   return `<div class="alert-row">
-    <span><span class="mov-tipo ${escHtml(m.tipo)}">${escHtml((m.tipo || "").replace("_", " "))}</span> ${escHtml(m.productoNombre)} — ${escHtml(m.color)} — talle ${escHtml(m.talle)}</span>
+    <span><span class="mov-tipo ${escHtml(m.tipo)}">${escHtml(movLabel(m.tipo))}</span> ${escHtml(m.productoNombre)} · Talle ${escHtml(m.talle)}</span>
     <span>${signo}${m.cantidad} · ${escHtml(fecha)}</span>
   </div>`;
 }
 
 export function renderDashboard() {
   const umbral = Number(state.config.stockBajoUmbral) || 3;
-  const ventasMes = state.ventas.filter((v) => esDelMesActual(v.fecha));
+  const ventasActivas = state.ventas.filter((v) => !v.anulada);
+  const ventasMes = ventasActivas.filter((v) => esDelMesActual(v.fecha));
   const totalVentasMes = ventasMes.reduce((s, v) => s + (v.total || 0), 0);
   const gananciaMes = ventasMes.reduce((s, v) => s + (v.ganancia || 0), 0);
   const productosVendidosMes = ventasMes.reduce(
@@ -24,20 +40,18 @@ export function renderDashboard() {
   const gastoComprasMes = comprasDelMes.reduce((s, c) => s + (c.total || 0), 0);
 
   let sinStock = 0, stockBajo = 0;
-  state.products.forEach((p) =>
-    (p.colores || []).forEach((c) =>
-      (c.talles || []).forEach((t) => {
-        const st = Number(t.stock) || 0;
-        if (st <= 0) sinStock++;
-        else if (st <= umbral) stockBajo++;
-      })
-    )
-  );
+  state.products.forEach((p) => {
+    getProductTalles(p).forEach((t) => {
+      const st = Number(t.stock) || 0;
+      if (st <= 0) sinStock++;
+      else if (st <= umbral) stockBajo++;
+    });
+  });
 
   const cards = [
     { label: "Ventas del mes", value: fmt.format(totalVentasMes), cls: "" },
     { label: "Cantidad de ventas (mes)", value: ventasMes.length, cls: "" },
-    { label: "Productos vendidos (mes)", value: productosVendidosMes, cls: "" },
+    { label: "Prendas vendidas (mes)", value: productosVendidosMes, cls: "" },
     { label: "Ganancia estimada (mes)", value: fmt.format(gananciaMes), cls: "good" },
     { label: "Gastado en compras (mes)", value: fmt.format(gastoComprasMes), cls: "" },
     { label: "Stock bajo", value: stockBajo, cls: stockBajo ? "warn" : "" },
@@ -49,14 +63,12 @@ export function renderDashboard() {
     .join("");
 
   const alertas = [];
-  state.products.forEach((p) =>
-    (p.colores || []).forEach((c) =>
-      (c.talles || []).forEach((t) => {
-        const st = Number(t.stock) || 0;
-        if (st <= umbral) alertas.push({ producto: p.nombre, color: c.nombre, talle: t.talle, stock: st });
-      })
-    )
-  );
+  state.products.forEach((p) => {
+    getProductTalles(p).forEach((t) => {
+      const st = Number(t.stock) || 0;
+      if (st <= umbral) alertas.push({ producto: p.nombre, talle: t.talle, stock: st });
+    });
+  });
   alertas.sort((a, b) => a.stock - b.stock);
 
   const alertBox = $("#dash-alerts");
@@ -69,7 +81,7 @@ export function renderDashboard() {
         .map(
           (a) => `
       <div class="alert-row">
-        <span>${escHtml(a.producto)} — ${escHtml(a.color)} — talle ${escHtml(a.talle)}</span>
+        <span>${escHtml(a.producto)} — Talle ${escHtml(a.talle)}</span>
         <span class="a-pill ${a.stock === 0 ? "agotado" : "bajo"}">${a.stock === 0 ? "Sin stock" : a.stock + " unidad(es)"}</span>
       </div>`
         )

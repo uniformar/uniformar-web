@@ -1,5 +1,6 @@
 import { fmt, escHtml, waLink } from "../shared/format.js";
 import { $, $$, toast } from "../shared/ui.js";
+import { getProductTalles } from "../shared/stock.js";
 
 const CART_KEY = "uniformar_cart";
 
@@ -24,9 +25,9 @@ export function renderCartBadge(cart) {
   badge.classList.toggle("hidden", total === 0);
 }
 
-export function addToCart(state, p, color, talleObj) {
+export function addToCart(state, p, talleObj) {
   const existente = state.cart.find(
-    (i) => i.productoId === p.id && i.colorNombre === color.nombre && i.talle === talleObj.talle
+    (i) => i.productoId === p.id && String(i.talle).toUpperCase() === String(talleObj.talle).toUpperCase()
   );
   const enCarrito = existente ? existente.cantidad : 0;
   if (enCarrito + 1 > Number(talleObj.stock)) {
@@ -39,14 +40,14 @@ export function addToCart(state, p, color, talleObj) {
     state.cart.push({
       productoId: p.id,
       productoNombre: p.nombre,
-      colorNombre: color.nombre,
+      colorNombre: p.color || "",
       talle: talleObj.talle,
       cantidad: 1,
       precioUnitario: Number(talleObj.precio) || 0
     });
   }
   saveCart(state.cart);
-  toast(`Agregado al carrito: ${p.nombre} (${color.nombre}, ${talleObj.talle})`);
+  toast(`Agregado al carrito: ${p.nombre} (Talle ${talleObj.talle})`);
 }
 
 function cartTotal(cart) {
@@ -64,14 +65,14 @@ export function openCartModal(state) {
     <div class="product-row" style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eee;">
       <div style="flex:1;">
         <div style="font-weight:700;">${escHtml(i.productoNombre)}</div>
-        <div style="font-size:.82rem;color:var(--muted,#777);">${escHtml(i.colorNombre)} · Talle ${escHtml(i.talle)}${preciosOn ? " · " + fmt.format(i.precioUnitario) : ""}</div>
+        <div style="font-size:.82rem;color:var(--muted,#777);">${i.colorNombre ? escHtml(i.colorNombre) + " · " : ""}Talle ${escHtml(i.talle)}${preciosOn ? " · " + fmt.format(i.precioUnitario) : ""}</div>
       </div>
       <div style="display:flex;align-items:center;gap:6px;">
-        <button class="btn btn-outline btn-sm" data-cartminus="${idx}" style="padding:2px 10px;">−</button>
+        <button class="btn btn-outline btn-sm" data-cartminus="${idx}" type="button" style="padding:2px 10px;">−</button>
         <span>${i.cantidad}</span>
-        <button class="btn btn-outline btn-sm" data-cartplus="${idx}" style="padding:2px 10px;">+</button>
+        <button class="btn btn-outline btn-sm" data-cartplus="${idx}" type="button" style="padding:2px 10px;">+</button>
       </div>
-      <button class="btn btn-danger btn-sm" data-cartrm="${idx}">✕</button>
+      <button class="btn btn-danger btn-sm" data-cartrm="${idx}" type="button">✕</button>
     </div>`).join("");
 
   const c = state.config || {};
@@ -100,8 +101,9 @@ export function openCartModal(state) {
     const idx = +b.getAttribute("data-cartplus");
     const item = state.cart[idx];
     const prod = state.products.find((p) => p.id === item.productoId);
-    const color = prod && (prod.colores || []).find((cc) => cc.nombre === item.colorNombre);
-    const talleObj = color && (color.talles || []).find((t) => t.talle === item.talle);
+    const talleObj = prod && getProductTalles(prod).find(
+      (t) => String(t.talle).toUpperCase() === String(item.talle).toUpperCase()
+    );
     if (talleObj && item.cantidad + 1 > Number(talleObj.stock)) {
       toast("No queda más stock de ese talle.", true);
       return;
@@ -135,7 +137,7 @@ export function openCartModal(state) {
   const checkoutBtn = $("#cart-checkout");
   if (checkoutBtn) {
     const lineas = state.cart
-      .map((i) => `• ${i.productoNombre} — ${i.colorNombre} — talle ${i.talle} — x${i.cantidad}`)
+      .map((i) => `• ${i.productoNombre}${i.colorNombre && !i.productoNombre.toLowerCase().includes(i.colorNombre.toLowerCase()) ? " (" + i.colorNombre + ")" : ""} — talle ${i.talle} — x${i.cantidad}`)
       .join("\n");
     const totalTxt = preciosOn ? `\n\nTotal aprox: ${fmt.format(cartTotal(state.cart))}` : "";
     const texto = `Hola! Quiero consultar por estos productos:\n${lineas}${totalTxt}`;

@@ -1,5 +1,6 @@
 import { fmt, escHtml } from "../shared/format.js";
 import { $, $$, toast } from "../shared/ui.js";
+import { getProductTalles } from "../shared/stock.js";
 import { state } from "./state.js";
 
 function rangoFechasReporte() {
@@ -24,7 +25,7 @@ function tablaSimple(mapa, cols) {
 
 export function renderReportes() {
   const { desde, hasta } = rangoFechasReporte();
-  const ventasRango = state.ventas.filter((v) => enRango(v.fecha, desde, hasta));
+  const ventasRango = state.ventas.filter((v) => !v.anulada && enRango(v.fecha, desde, hasta));
   const comprasRango = state.compras.filter((c) => enRango(c.fecha, desde, hasta));
   const totalVentas = ventasRango.reduce((s, v) => s + (v.total || 0), 0);
   const totalGanancia = ventasRango.reduce((s, v) => s + (v.ganancia || 0), 0);
@@ -54,7 +55,7 @@ export function renderReportes() {
   const porCategoria = new Map();
   ventasRango.forEach((v) =>
     (v.items || []).forEach((it) => {
-      const prod = state.products.find((p) => p.id === it.productoId);
+      const prod = state.products.find((p) => p.id === it.productoId || p.legacyProductId === it.productoId);
       const cat = (prod && prod.categoria) || "Sin categoría";
       const cur = porCategoria.get(cat) || { cantidad: 0, total: 0 };
       cur.cantidad += it.cantidad;
@@ -76,16 +77,14 @@ export function renderReportes() {
 
   let stockTotal = 0, sinStock = 0, bajoStock = 0;
   const umbral = Number(state.config.stockBajoUmbral) || 3;
-  state.products.forEach((p) =>
-    (p.colores || []).forEach((c) =>
-      (c.talles || []).forEach((t) => {
-        const st = Number(t.stock) || 0;
-        stockTotal += st;
-        if (st <= 0) sinStock++;
-        else if (st <= umbral) bajoStock++;
-      })
-    )
-  );
+  state.products.forEach((p) => {
+    getProductTalles(p).forEach((t) => {
+      const st = Number(t.stock) || 0;
+      stockTotal += st;
+      if (st <= 0) sinStock++;
+      else if (st <= umbral) bajoStock++;
+    });
+  });
   $("#rep-inventario").innerHTML = [
     { label: "Stock total (unidades)", value: stockTotal },
     { label: "Sin stock", value: sinStock, cls: sinStock ? "danger" : "" },
@@ -136,7 +135,7 @@ export function initReportsEvents() {
     const { desde, hasta } = rangoFechasReporte();
     const rows = [];
     state.ventas
-      .filter((v) => enRango(v.fecha, desde, hasta))
+      .filter((v) => !v.anulada && enRango(v.fecha, desde, hasta))
       .forEach((v) =>
         (v.items || []).forEach((it) => {
           rows.push({
@@ -152,7 +151,7 @@ export function initReportsEvents() {
           });
         })
       );
-    if (!rows.length) { toast("No hay ventas en ese período", true); return; }
+    if (!rows.length) { toast("No hay ventas activas en ese período", true); return; }
     descargarCSV("ventas.csv", rows, ["fecha", "producto", "color", "talle", "cantidad", "precioUnitario", "subtotal", "cliente", "formaPago"]);
   });
 

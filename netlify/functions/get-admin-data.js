@@ -1,8 +1,6 @@
 const { uniformarStore, cargarBase, checkPassword, getMediaStats } = require("./_store.js");
 const { json, err, parseBody, requireMethod } = require("./_http.js");
 
-// Endpoint PRIVADO para el panel de administración.
-// Requiere contraseña válida y devuelve la base operativa completa + estado de medios.
 exports.handler = async function (event) {
   const badMethod = requireMethod(event, "POST");
   if (badMethod) return badMethod;
@@ -15,7 +13,17 @@ exports.handler = async function (event) {
 
   try {
     const store = uniformarStore();
-    const { config, productos, movimientos, ventas, compras, proveedores, clientes, categorias } = await cargarBase(store);
+    const {
+      config,
+      productos,
+      movimientos,
+      ventas,
+      compras,
+      proveedores,
+      clientes,
+      categorias,
+      schemaMigratedNow
+    } = await cargarBase(store);
     const mediaStats = getMediaStats(config, productos);
 
     return json(200, {
@@ -27,7 +35,9 @@ exports.handler = async function (event) {
       proveedores,
       clientes,
       categorias,
-      mediaStats
+      mediaStats,
+      schemaVersion: 2,
+      schemaMigratedNow: !!schemaMigratedNow
     });
   } catch (e) {
     return err(500, "No se pudo leer la información del panel", e && e.message);

@@ -39,6 +39,26 @@
   status = 200
 
 [[redirects]]
+  from = "/api/save-product"
+  to = "/.netlify/functions/save-product"
+  status = 200
+
+[[redirects]]
+  from = "/api/save-config"
+  to = "/.netlify/functions/save-config"
+  status = 200
+
+[[redirects]]
+  from = "/api/reorder-products"
+  to = "/.netlify/functions/reorder-products"
+  status = 200
+
+[[redirects]]
+  from = "/api/bulk-price-update"
+  to = "/.netlify/functions/bulk-price-update"
+  status = 200
+
+[[redirects]]
   from = "/api/check-password"
   to = "/.netlify/functions/check-password"
   status = 200
@@ -46,6 +66,16 @@
 [[redirects]]
   from = "/api/registrar-venta"
   to = "/.netlify/functions/registrar-venta"
+  status = 200
+
+[[redirects]]
+  from = "/api/anular-venta"
+  to = "/.netlify/functions/anular-venta"
+  status = 200
+
+[[redirects]]
+  from = "/api/registrar-cambio"
+  to = "/.netlify/functions/registrar-cambio"
   status = 200
 
 [[redirects]]

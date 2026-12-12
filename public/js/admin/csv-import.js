@@ -1,4 +1,4 @@
-import { escHtml, escAttr, uid } from "../shared/format.js";
+import { escHtml, escAttr, norm, uid } from "../shared/format.js";
 import { $, $$, toast } from "../shared/ui.js";
 import { state, saveAll, notifyRefresh } from "./state.js";
 
@@ -7,7 +7,8 @@ const importState = { headers: [], rows: [], mapping: {} };
 const FIELD_DEFS = [
   { key: "nombre", label: "Nombre del producto", required: true, guess: ["nombre", "producto", "name", "title", "articulo"] },
   { key: "categoria", label: "Categoría", required: false, guess: ["categoria", "category", "rubro", "tipo"] },
-  { key: "color", label: "Color", required: true, guess: ["color", "colour"] },
+  { key: "color", label: "Color", required: false, guess: ["color", "colour"] },
+  { key: "tela", label: "Tela", required: false, guess: ["tela", "fabric", "material"] },
   { key: "talle", label: "Talle", required: true, guess: ["talle", "size", "talla"] },
   { key: "stock", label: "Stock", required: true, guess: ["stock", "cantidad", "existencia", "qty"] },
   { key: "precio", label: "Precio", required: true, guess: ["precio", "price", "importe"] },
@@ -22,9 +23,9 @@ const COLOR_HEX = {
 };
 
 function guessHex(nombreColor) {
-  const n = (nombreColor || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const n = norm(nombreColor);
   for (const k in COLOR_HEX) if (n.includes(k)) return COLOR_HEX[k];
-  return "#B9C2CC";
+  return "#05396C";
 }
 
 function parseCSV(text) {
@@ -66,23 +67,44 @@ function renderImportPreview() {
     </div>`;
 }
 
-function confirmImport() {
+async function confirmImport() {
   const m = importState.mapping;
   const replace = $("#import-replace").checked;
   const grouped = new Map();
 
+  // Detectar si un mismo nombre aparece con múltiples colores distintos en el CSV
+  const coloresPorNombre = new Map();
   importState.rows.forEach((r) => {
     const nombre = (r[m.nombre] || "").trim();
     if (!nombre) return;
-    const colorNombre = (r[m.color] || "").trim() || "Único";
+    const col = m.color ? (r[m.color] || "").trim() : "";
+    if (!coloresPorNombre.has(nombre)) coloresPorNombre.set(nombre, new Set());
+    if (col) coloresPorNombre.get(nombre).add(col);
+  });
+
+  importState.rows.forEach((r) => {
+    const rawNombre = (r[m.nombre] || "").trim();
+    if (!rawNombre) return;
+    const colorNombre = m.color ? (r[m.color] || "").trim() : "";
+    const multiColor = (coloresPorNombre.get(rawNombre)?.size || 0) > 1;
+    const fullName = multiColor && colorNombre && !norm(rawNombre).includes(norm(colorNombre))
+      ? `${rawNombre} (${colorNombre})`
+      : rawNombre;
+    const key = norm(fullName);
+
     const talle = (r[m.talle] || "").trim() || "Único";
     const stock = Number((r[m.stock] || "0").replace(/[^\d.-]/g, "")) || 0;
     const precio = Number((r[m.precio] || "0").replace(/[^\d.-]/g, "")) || 0;
 
-    if (!grouped.has(nombre)) {
-      grouped.set(nombre, {
+    if (!grouped.has(key)) {
+      grouped.set(key, {
         id: uid("p"),
-        nombre,
+        schemaVersion: 2,
+        nombre: fullName,
+        modeloBase: rawNombre,
+        color: colorNombre,
+        colorHex: guessHex(colorNombre || fullName),
+        tela: m.tela ? (r[m.tela] || "").trim() : "",
         sku: "",
         costo: 0,
         categoria: m.categoria ? (r[m.categoria] || "").trim() : "",
@@ -90,21 +112,22 @@ function confirmImport() {
         activo: true,
         destacado: false,
         imagenes: [],
-        colores: []
+        talles: []
       });
     }
-    const prod = grouped.get(nombre);
-    let color = prod.colores.find((c) => c.nombre === colorNombre);
-    if (!color) { color = { nombre: colorNombre, hex: guessHex(colorNombre), talles: [] }; prod.colores.push(color); }
-    let t = color.talles.find((tt) => tt.talle === talle);
-    if (!t) { t = { talle, stock: 0, precio }; color.talles.push(t); }
+    const prod = grouped.get(key);
+    let t = prod.talles.find((tt) => tt.talle.toUpperCase() === talle.toUpperCase());
+    if (!t) {
+      t = { talle, stock: 0, precio, precioAnterior: 0 };
+      prod.talles.push(t);
+    }
     t.stock += stock;
     t.precio = precio || t.precio;
   });
 
   let nuevos = 0, reemplazados = 0;
   grouped.forEach((prod) => {
-    const idx = state.products.findIndex((p) => (p.nombre || "").trim().toLowerCase() === prod.nombre.trim().toLowerCase());
+    const idx = state.products.findIndex((p) => norm(p.nombre) === norm(prod.nombre));
     if (idx >= 0 && replace) {
       prod.id = state.products[idx].id;
       prod.imagenes = state.products[idx].imagenes;
@@ -122,7 +145,7 @@ function confirmImport() {
   $("#import-mapping").classList.add("hidden");
   $("#import-mapping").innerHTML = "";
   $("#import-file").value = "";
-  saveAll(`Importación lista: ${nuevos} producto(s) nuevo(s), ${reemplazados} reemplazado(s) ✓`);
+  await saveAll(`Importación lista: ${nuevos} producto(s) nuevo(s), ${reemplazados} reemplazado(s) ✓`);
 }
 
 function renderImportMapping() {
@@ -142,7 +165,7 @@ function renderImportMapping() {
       </div>`
     ).join("")}
     <label style="display:flex;gap:8px;align-items:center;font-size:.85rem;color:var(--muted);margin:14px 0;">
-      <input type="checkbox" id="import-replace"> Si ya existe un producto con el mismo nombre, reemplazarlo en vez de duplicarlo
+      <input type="checkbox" id="import-replace"> Si ya existe un producto con el mismo nombre, reemplazarlo en vez de duplicarlo (conservando fotos)
     </label>
     <div id="import-preview"></div>
     <div style="display:flex;gap:10px;margin-top:14px;">

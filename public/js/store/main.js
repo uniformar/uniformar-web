@@ -1,7 +1,7 @@
 import { escHtml, escAttr, norm, waLink, sortTalles } from "../shared/format.js";
 import { $, $$ } from "../shared/ui.js";
 import { apiGet } from "../shared/api.js";
-import { totalStock, availableTalles, hasStockForFilter, minPrice, priceRange } from "../shared/stock.js";
+import { totalStock, availableTalles, hasStockForFilter, minPrice, priceRange, hasOffer } from "../shared/stock.js";
 import { loadCart, renderCartBadge, openCartModal, closeCartModal } from "./cart.js";
 import { openProductModal, closeProductModal } from "./product-modal.js";
 
@@ -11,7 +11,6 @@ const state = {
   categorias: [],
   filtered: [],
   selected: null,
-  selColor: null,
   selTalle: null,
   cart: loadCart()
 };
@@ -80,16 +79,13 @@ function fillSelect(sel, values, placeholder) {
 
 function buildFilterOptions() {
   const talles = new Set();
-  const colores = new Map();
+  const colores = new Set();
   const productosConStock = state.products.filter((p) => totalStock(p) > 0);
 
   productosConStock.forEach((p) => {
     availableTalles(p).forEach((t) => talles.add(t));
-    (p.colores || []).forEach((c) => {
-      if ((c.talles || []).some((t) => Number(t.stock) > 0)) {
-        colores.set(c.nombre, c.hex || "#ccc");
-      }
-    });
+    const colorLabel = p.colorGrupo || p.color;
+    if (colorLabel) colores.add(colorLabel);
   });
 
   let cats;
@@ -103,7 +99,7 @@ function buildFilterOptions() {
 
   fillSelect($("#f-categoria"), cats, "Todas las categorías");
   fillSelect($("#f-talle"), sortTalles([...talles]), "Todos los talles");
-  fillSelect($("#f-color"), [...colores.keys()].sort(), "Todos los colores");
+  fillSelect($("#f-color"), [...colores].sort((a, b) => a.localeCompare(b, "es")), "Todos los colores");
 }
 
 function applyFilters() {
@@ -114,9 +110,11 @@ function applyFilters() {
   const orden = $("#f-orden").value;
 
   state.filtered = state.products.filter((p) => {
-    // Ocultar productos sin stock disponible y exigir stock real en talle/color filtrado
     if (totalStock(p) <= 0) return false;
-    if (q && !norm(`${p.nombre} ${p.categoria} ${p.descripcion || ""}`).includes(q)) return false;
+    if (q) {
+      const hay = norm(`${p.nombre} ${p.modeloBase || ""} ${p.color || ""} ${p.colorGrupo || ""} ${p.tela || ""} ${p.categoria || ""} ${p.descripcion || ""}`);
+      if (!q.split(/\s+/).every((word) => hay.includes(word))) return false;
+    }
     if (cat && p.categoria !== cat) return false;
     if ((talle || color) && !hasStockForFilter(p, { talle, color })) return false;
     return true;
@@ -136,19 +134,25 @@ function applyFilters() {
 function cardHtml(p) {
   const img = (p.imagenes || [])[0];
   const preciosOn = !(state.config && state.config.mostrarPrecios === false);
-  const swatches = (p.colores || []).slice(0, 5)
-    .map((c) => `<span class="swatch-dot" style="background:${escAttr(c.hex || "#ccc")}" title="${escAttr(c.nombre)}"></span>`)
-    .join("");
+  const avail = availableTalles(p);
+  const badge = hasOffer(p)
+    ? '<span class="badge" style="background:#D64545;">Oferta</span>'
+    : (p.destacado ? '<span class="badge">Destacado</span>' : "");
+  const tallesTxt = avail.length ? avail.join(" · ") : "";
+
   return `
   <div class="card" data-open="${escAttr(p.id)}">
     <div class="thumb">
-      ${p.destacado ? '<span class="badge">Destacado</span>' : ""}
+      ${badge}
       ${img ? `<img src="${escAttr(img)}" alt="${escAttr(p.nombre)}" loading="lazy">` : '<span class="noimg">Sin foto todavía</span>'}
     </div>
     <div class="info">
-      <span class="cat">${escHtml(p.categoria || "")}</span>
+      <span class="cat">${escHtml(p.categoria || "")}${p.tela ? " · " + escHtml(p.tela) : ""}</span>
       <h3>${escHtml(p.nombre)}</h3>
-      <div class="swatches">${swatches}</div>
+      <div class="swatches" style="align-items:center;">
+        ${p.color ? `<span class="swatch-dot" style="background:${escAttr(p.colorHex || "#05396C")}" title="${escAttr(p.color)}"></span>` : ""}
+        <span style="font-size:.76rem;color:var(--muted);font-weight:600;">Talles: ${escHtml(tallesTxt)}</span>
+      </div>
       <span class="price">${escHtml(priceRange(p, preciosOn))}</span>
     </div>
   </div>`;

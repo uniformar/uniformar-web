@@ -1,6 +1,6 @@
 import { fmt, escHtml, escAttr, waLink } from "../shared/format.js";
 import { $, $$ } from "../shared/ui.js";
-import { priceRange } from "../shared/stock.js";
+import { getProductTalles, priceRange, getSiblingColors } from "../shared/stock.js";
 import { addToCart } from "./cart.js";
 
 export function closeProductModal(state) {
@@ -14,17 +14,17 @@ export function openProductModal(state, id, preselectedTalle = "") {
   if (!p) return;
   state.selected = p;
 
-  const colores = p.colores || [];
-  // Priorizar un color que tenga stock en el talle filtrado (o stock general)
-  let initialColor = colores.find((c) =>
-    (c.talles || []).some((t) => (!preselectedTalle || t.talle === preselectedTalle) && Number(t.stock) > 0)
-  ) || colores[0] || null;
-  state.selColor = initialColor;
-
+  const talles = getProductTalles(p);
+  const disponibles = talles.filter((t) => Number(t.stock) > 0);
   state.selTalle = null;
-  if (initialColor && preselectedTalle) {
-    const match = (initialColor.talles || []).find((t) => t.talle === preselectedTalle && Number(t.stock) > 0);
+
+  if (preselectedTalle) {
+    const match = disponibles.find((t) => String(t.talle).toUpperCase() === String(preselectedTalle).toUpperCase());
     if (match) state.selTalle = match.talle;
+  }
+  // Si solo queda 1 talle disponible, preseleccionarlo automáticamente para ahorrar un clic
+  if (!state.selTalle && disponibles.length === 1) {
+    state.selTalle = disponibles[0].talle;
   }
 
   renderProductModal(state);
@@ -36,13 +36,9 @@ export function renderProductModal(state) {
 
   const imgs = p.imagenes && p.imagenes.length ? p.imagenes : [];
   const mainImg = imgs[0] || "";
+  const talles = getProductTalles(p);
+  const siblings = getSiblingColors(state.products, p);
 
-  const colorOpts = (p.colores || []).map((c) => `
-    <span class="color-opt ${state.selColor && state.selColor.nombre === c.nombre ? "selected" : ""}"
-      style="background:${escAttr(c.hex || "#ccc")}" data-color="${escAttr(c.nombre)}" title="${escAttr(c.nombre)}"></span>`
-  ).join("");
-
-  const talles = state.selColor ? state.selColor.talles || [] : [];
   const talleOpts = talles.map((t) => {
     const disabled = !t.stock || Number(t.stock) <= 0;
     const sel = state.selTalle === t.talle;
@@ -54,19 +50,41 @@ export function renderProductModal(state) {
   const priceShown = !preciosOn
     ? "Consultar precio"
     : (selTalleObj ? fmt.format(Number(selTalleObj.precio || 0)) : priceRange(p, preciosOn));
+  const precioAntHtml = preciosOn && selTalleObj && Number(selTalleObj.precioAnterior) > Number(selTalleObj.precio)
+    ? `<span style="font-size:.95rem;color:var(--muted);text-decoration:line-through;margin-left:8px;font-weight:500;">${fmt.format(selTalleObj.precioAnterior)}</span>`
+    : "";
 
   let stockMsg = "";
   if (selTalleObj) {
     const s = Number(selTalleObj.stock);
-    stockMsg = s > 5
-      ? `<span class="stock-msg ok">Disponible</span>`
-      : `<span class="stock-msg low">¡Últimas ${s} unidades!</span>`;
-  } else if (state.selColor) {
+    if (s === 1) stockMsg = `<span class="stock-msg low">¡Última unidad disponible!</span>`;
+    else if (s <= 3) stockMsg = `<span class="stock-msg low">¡Últimas ${s} unidades!</span>`;
+    else stockMsg = `<span class="stock-msg ok">Disponible en stock</span>`;
+  } else {
     stockMsg = `<span class="stock-msg">Elegí tu talle</span>`;
   }
 
+  const siblingsHtml = siblings.length
+    ? `<div class="option-group">
+        <label class="title">Otros colores de este modelo${p.color ? " — " + escHtml(p.color) : ""}</label>
+        <div class="color-options">
+          ${siblings.map((s) => `
+            <span class="color-opt ${s.id === p.id ? "selected" : ""}"
+              style="background:${escAttr(s.colorHex || "#05396C")}"
+              data-sibling="${escAttr(s.id)}"
+              title="${escAttr(s.color || s.nombre)}"></span>`).join("")}
+        </div>
+      </div>`
+    : (p.color
+      ? `<div style="display:flex;align-items:center;gap:8px;font-size:.88rem;color:var(--muted);">
+          <span class="swatch-dot" style="background:${escAttr(p.colorHex || "#05396C")};width:16px;height:16px;"></span>
+          <span>Color: <strong style="color:var(--ink);">${escHtml(p.color)}</strong></span>
+          ${p.tela ? `<span>· Tela: <strong style="color:var(--ink);">${escHtml(p.tela)}</strong></span>` : ""}
+        </div>`
+      : (p.tela ? `<div style="font-size:.88rem;color:var(--muted);">Tela: <strong style="color:var(--ink);">${escHtml(p.tela)}</strong></div>` : ""));
+
   const c = state.config || {};
-  const waText = `Hola! Me interesa el ${p.nombre}${state.selColor ? " color " + state.selColor.nombre : ""}${state.selTalle ? " talle " + state.selTalle : ""}. ¿Está disponible?`;
+  const waText = `Hola! Me interesa el ${p.nombre}${state.selTalle ? " talle " + state.selTalle : ""}. ¿Está disponible?`;
   const waHref = waLink(c.whatsapp, waText);
   const waDisabled = !state.selTalle;
 
@@ -81,13 +99,14 @@ export function renderProductModal(state) {
       <div class="modal-body">
         <span class="cat">${escHtml(p.categoria || "")}</span>
         <h2>${escHtml(p.nombre)}</h2>
-        <span class="price">${escHtml(priceShown)}</span>
+        <span class="price">${escHtml(priceShown)}${precioAntHtml}</span>
         ${p.descripcion ? `<p class="desc">${escHtml(p.descripcion)}</p>` : ""}
+        ${siblingsHtml}
         <div class="option-group">
-          <label class="title">Color ${state.selColor ? "— " + escHtml(state.selColor.nombre) : ""}</label>
-          <div class="color-options">${colorOpts || '<span class="stock-msg">Sin variantes cargadas</span>'}</div>
+          <label class="title">Talle</label>
+          <div class="talle-options">${talleOpts || '<span class="stock-msg">Sin talles cargados</span>'}</div>
+          ${stockMsg}
         </div>
-        ${state.selColor ? `<div class="option-group"><label class="title">Talle</label><div class="talle-options">${talleOpts}</div>${stockMsg}</div>` : ""}
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
           <button class="btn btn-outline" id="add-to-cart-btn" type="button" ${waDisabled ? 'disabled style="opacity:.5;cursor:not-allowed;"' : ""}>🛒 Agregar al carrito</button>
           <a class="btn btn-primary" href="${waDisabled ? "#" : escAttr(waHref)}" target="_blank" rel="noopener"
@@ -108,14 +127,13 @@ export function renderProductModal(state) {
   if (addBtn) {
     addBtn.addEventListener("click", () => {
       if (waDisabled) return;
-      addToCart(state, p, state.selColor, selTalleObj);
+      addToCart(state, p, selTalleObj);
     });
   }
 
-  $$("[data-color]").forEach((el) => el.addEventListener("click", () => {
-    state.selColor = p.colores.find((cc) => cc.nombre === el.getAttribute("data-color"));
-    state.selTalle = null;
-    renderProductModal(state);
+  $$("[data-sibling]").forEach((el) => el.addEventListener("click", () => {
+    const sid = el.getAttribute("data-sibling");
+    if (sid && sid !== p.id) openProductModal(state, sid, state.selTalle || "");
   }));
 
   $$("[data-talle]").forEach((el) => el.addEventListener("click", () => {
