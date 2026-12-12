@@ -1,4 +1,4 @@
-import { fmt, escHtml, escAttr, norm, uid } from "../shared/format.js";
+import { fmt, escHtml, escAttr, norm, uid, canonicalTalle } from "../shared/format.js";
 import { $, $$, toast } from "../shared/ui.js";
 import { getProductTalles, totalStock, availableTalles } from "../shared/stock.js";
 import { state, saveProductApi, deleteProductApi, reorderProductsApi, callAdminApi, notifyRefresh } from "./state.js";
@@ -203,7 +203,7 @@ async function saveProductFromModal() {
 
   p.talles = (p.talles || [])
     .map((t) => ({
-      talle: String(t.talle || "").trim(),
+      talle: canonicalTalle(t.talle),
       stock: Math.max(0, Number(t.stock) || 0),
       precio: Math.max(0, Number(t.precio) || 0),
       precioAnterior: Math.max(0, Number(t.precioAnterior) || 0)
@@ -310,11 +310,11 @@ function renderProductModal() {
 
         <div class="field">
           <label>Talles, stock y precio <span style="font-weight:400;color:var(--muted);">(si no tocás el stock acá, se preserva cualquier venta reciente de otro dispositivo)</span></label>
-          <datalist id="talles-list"><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option></datalist>
+          <datalist id="talles-list"><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>2XL</option><option>3XL</option><option>4XL</option><option>5XL</option><option>6XL</option></datalist>
           <div class="talles-wrap">${tallesHtml}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
             <button class="btn btn-outline btn-sm" id="add-talle-btn" type="button">+ Agregar talle</button>
-            <button class="btn btn-outline btn-sm" id="add-curve-btn" type="button">+ Curva XS a XXL</button>
+            <button class="btn btn-outline btn-sm" id="add-curve-btn" type="button">+ Curva XS a 2XL</button>
           </div>
         </div>
 
@@ -382,8 +382,8 @@ function renderProductModal() {
     const precioStr = prompt("Precio base para los talles nuevos (dejá vacío si lo completás después):", String(refPrice));
     if (precioStr === null) return;
     const precio = Number(precioStr) || 0;
-    const existing = new Set((p.talles || []).map((t) => String(t.talle || "").trim().toUpperCase()));
-    ["XS", "S", "M", "L", "XL", "XXL"].forEach((sz) => {
+    const existing = new Set((p.talles || []).map((t) => canonicalTalle(t.talle).toUpperCase()));
+    ["XS", "S", "M", "L", "XL", "2XL"].forEach((sz) => {
       if (!existing.has(sz)) {
         p.talles.push({ talle: sz, stock: 0, precio: precio || "", precioAnterior: "" });
       }

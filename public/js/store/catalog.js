@@ -1,4 +1,4 @@
-import { fmt, escHtml, escAttr } from "../shared/format.js";
+import { fmt, escHtml, escAttr, canonicalTalle } from "../shared/format.js";
 import { $, $$ } from "../shared/ui.js";
 import {
   totalStock,
@@ -9,6 +9,7 @@ import {
   isNewProduct
 } from "../shared/stock.js";
 import { storeState, resetFiltersState } from "./state.js";
+import { isFavorite, toggleFavorite } from "./favorites.js";
 
 function cardHtml(p) {
   const f = storeState.filters;
@@ -25,6 +26,7 @@ function cardHtml(p) {
   const offer = !isOut ? getOfferInfo(p, f.talle) : null;
   const isLastUnit = !isOut && stockInTalle === 1;
   const isNew = !isOut && isNewProduct(p, 21);
+  const fav = isFavorite(storeState, p.id);
 
   const badges = [];
   if (isOut) {
@@ -39,11 +41,12 @@ function cardHtml(p) {
     }
   }
 
+  const fTalleNorm = f.talle ? canonicalTalle(f.talle).toUpperCase() : "";
   const sizeChips = avail.length
     ? avail
         .slice(0, 6)
         .map((t) => {
-          const active = f.talle && t.toUpperCase() === f.talle.toUpperCase();
+          const active = fTalleNorm && canonicalTalle(t).toUpperCase() === fTalleNorm;
           return `<span class="card-size-chip ${active ? "is-active" : ""}">${escHtml(t)}</span>`;
         })
         .join("") + (avail.length > 6 ? `<span class="card-size-chip">+${avail.length - 6}</span>` : "")
@@ -57,6 +60,9 @@ function cardHtml(p) {
   <article class="product-card ${isOut ? "is-oos" : ""} ${hoverImg ? "has-alt-img" : ""}" data-open="${escAttr(p.id)}" tabindex="0" role="button" aria-label="${escAttr(p.nombre)}">
     <div class="product-card__media">
       ${badges.length ? `<div class="card-badges">${badges.join("")}</div>` : ""}
+      <button type="button" class="card-fav-btn ${fav ? "is-fav" : ""}" data-fav-toggle="${escAttr(p.id)}" aria-label="${fav ? "Quitar de favoritos" : "Guardar en favoritos"}" title="${fav ? "Quitar de favoritos" : "Guardar en favoritos"}">
+        ${fav ? "♥" : "♡"}
+      </button>
       ${mainImg ? `<img class="img-main" src="${escAttr(mainImg)}" alt="${escAttr(p.nombre)}" loading="lazy">` : '<span class="noimg">Sin foto todavía</span>'}
       ${hoverImg ? `<img class="img-hover" src="${escAttr(hoverImg)}" alt="" loading="lazy" aria-hidden="true">` : ""}
     </div>
@@ -77,7 +83,7 @@ function cardHtml(p) {
   </article>`;
 }
 
-export function renderCatalog({ onOpenProduct, onResetFilters, onEnableOutOfStock }) {
+export function renderCatalog({ onOpenProduct, onResetFilters, onEnableOutOfStock, onFavoriteChange }) {
   const el = $("#grid-container");
   if (!el) return;
 
@@ -123,6 +129,17 @@ export function renderCatalog({ onOpenProduct, onResetFilters, onEnableOutOfStoc
   el.innerHTML = `<div class="catalog-grid">${storeState.filtered.map(cardHtml).join("")}</div>`;
 
   const activeTalle = storeState.filters.talle;
+
+  $$("[data-fav-toggle]", el).forEach((btn) =>
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const id = btn.getAttribute("data-fav-toggle");
+      const p = storeState.products.find((x) => x.id === id);
+      toggleFavorite(storeState, id, p ? p.nombre : "");
+      if (typeof onFavoriteChange === "function") onFavoriteChange();
+    })
+  );
+
   $$("[data-open]", el).forEach((card) => {
     const open = () => onOpenProduct(card.getAttribute("data-open"), activeTalle);
     card.addEventListener("click", open);

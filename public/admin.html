@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=3">
-<link rel="stylesheet" href="css/admin.css?v=3">
+<link rel="stylesheet" href="estilo.css?v=5">
+<link rel="stylesheet" href="css/admin.css?v=5">
 </head>
 <body class="admin-body">
 
@@ -352,7 +352,13 @@
       </div>
 
       <div class="panel">
-        <h2>Ventas por producto</h2>
+        <h2>Rotación por talle</h2>
+        <p style="font-size:.83rem;color:var(--muted);margin-top:-6px;">Qué talles salen más en el período elegido, ideal para armar tu curva de reposición al mayorista.</p>
+        <div id="rep-talles"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Rentabilidad y ventas por producto</h2>
         <div id="rep-productos"></div>
       </div>
       <div class="panel">
@@ -374,6 +380,7 @@
           <button class="btn btn-outline btn-sm" id="rep-export-ventas" type="button">⬇ Exportar ventas (CSV)</button>
           <button class="btn btn-outline btn-sm" id="rep-export-compras" type="button">⬇ Exportar compras (CSV)</button>
           <button class="btn btn-outline btn-sm" id="rep-export-movimientos" type="button">⬇ Exportar movimientos (CSV)</button>
+          <button class="btn btn-navy btn-sm" id="rep-export-inventario" type="button">⬇ Exportar inventario actual (CSV)</button>
         </div>
       </div>
     </section>
@@ -454,6 +461,6 @@
 <div id="modal-root"></div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="js/admin/main.js?v=3"></script>
+<script type="module" src="js/admin/main.js?v=5"></script>
 </body>
 </html>

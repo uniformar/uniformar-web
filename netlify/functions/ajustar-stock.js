@@ -4,6 +4,7 @@ const {
   guardarBase,
   checkPassword,
   buscarProductoParaItem,
+  buscarTalleObj,
   uid
 } = require("./_store.js");
 const { json, err, parseBody, requireMethod } = require("./_http.js");
@@ -32,9 +33,7 @@ exports.handler = async function (event) {
 
     const prod = buscarProductoParaItem(productos, { productoId, color: colorNombre });
     if (!prod) return err(404, "Producto no encontrado");
-    const talleObj = (prod.talles || []).find(
-      (t) => String(t.talle).toUpperCase() === String(talle).toUpperCase()
-    );
+    const talleObj = buscarTalleObj(prod, talle);
     if (!talleObj) return err(404, "Talle no encontrado");
 
     const anterior = Number(talleObj.stock) || 0;

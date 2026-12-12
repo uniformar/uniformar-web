@@ -1,4 +1,4 @@
-import { fmt, escHtml, escAttr, waLink, sanitizeRichDescription } from "../shared/format.js";
+import { fmt, escHtml, escAttr, waLink, sanitizeRichDescription, canonicalTalle } from "../shared/format.js";
 import { $, $$, toast } from "../shared/ui.js";
 import {
   getProductTalles,
@@ -9,6 +9,7 @@ import {
   availableTalles
 } from "../shared/stock.js";
 import { addToCart } from "./cart.js";
+import { isFavorite, toggleFavorite } from "./favorites.js";
 
 const SIZE_GUIDE_ROWS = [
   { talle: "XS", busto: "82 – 86", cintura: "64 – 68", cadera: "88 – 92" },
@@ -16,9 +17,18 @@ const SIZE_GUIDE_ROWS = [
   { talle: "M", busto: "92 – 98", cintura: "74 – 80", cadera: "98 – 104" },
   { talle: "L", busto: "98 – 106", cintura: "80 – 88", cadera: "104 – 112" },
   { talle: "XL", busto: "106 – 114", cintura: "88 – 96", cadera: "112 – 120" },
-  { talle: "XXL", busto: "114 – 122", cintura: "96 – 104", cadera: "120 – 128" },
-  { talle: "3XL", busto: "122 – 130", cintura: "104 – 112", cadera: "128 – 136" }
+  { talle: "2XL", busto: "114 – 122", cintura: "96 – 104", cadera: "120 – 128" },
+  { talle: "3XL", busto: "122 – 130", cintura: "104 – 112", cadera: "128 – 136" },
+  { talle: "4XL", busto: "130 – 138", cintura: "112 – 120", cadera: "136 – 144" },
+  { talle: "5XL", busto: "138 – 146", cintura: "120 – 128", cadera: "144 – 152" },
+  { talle: "6XL", busto: "146 – 154", cintura: "128 – 136", cadera: "152 – 160" }
 ];
+
+let onFavChangeCallback = null;
+
+export function setModalFavoriteCallback(fn) {
+  onFavChangeCallback = fn;
+}
 
 function syncProductUrl(productId) {
   const url = new URL(location.href);
@@ -106,7 +116,8 @@ export function openProductModal(state, id, preselectedTalle = "") {
   state.selTalle = null;
 
   if (preselectedTalle) {
-    const match = disponibles.find((t) => String(t.talle).toUpperCase() === String(preselectedTalle).toUpperCase());
+    const target = canonicalTalle(preselectedTalle).toUpperCase();
+    const match = disponibles.find((t) => canonicalTalle(t.talle).toUpperCase() === target);
     if (match) state.selTalle = match.talle;
   }
   if (!state.selTalle && disponibles.length === 1) {
@@ -125,6 +136,7 @@ export function renderProductModal(state) {
   const mainImg = imgs[idx] || "";
   const talles = getProductTalles(p);
   const hasAnyStock = totalStock(p) > 0;
+  const fav = isFavorite(state, p.id);
 
   const siblings = getSiblingColors(state.products, p, {
     includeOutOfStock: !!(state.filters && state.filters.incluirAgotados)
@@ -262,6 +274,9 @@ export function renderProductModal(state) {
   <div class="modal-overlay" id="overlay">
     <div class="modal modal--product">
       <div class="modal-top-actions">
+        <button class="modal-icon-btn ${fav ? "is-fav" : ""}" id="modal-fav" type="button" title="${fav ? "Quitar de favoritos" : "Guardar en favoritos"}" aria-label="Favorito">
+          ${fav ? "♥" : "♡"}
+        </button>
         <button class="modal-icon-btn" id="modal-share" type="button" title="Compartir producto" aria-label="Compartir producto">
           <svg viewBox="0 0 448 512" aria-hidden="true"><path d="M352 224c53 0 96-43 96-96s-43-96-96-96s-96 43-96 96c0 4 .2 8 .7 11.9l-94.1 47C145.4 170.2 121.9 160 96 160c-53 0-96 43-96 96s43 96 96 96c25.9 0 49.4-10.2 66.6-26.9l94.1 47c-.5 3.9-.7 7.8-.7 11.9c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-25.9 0-49.4 10.2-66.6 26.9l-94.1-47c.5-3.9 .7-7.8 .7-11.9s-.2-8-.7-11.9l94.1-47C302.6 213.8 326.1 224 352 224z"/></svg>
         </button>
@@ -272,7 +287,7 @@ export function renderProductModal(state) {
         <div class="modal-gallery">
           <div class="main-img ${mainImg ? "is-zoomable" : ""}" id="main-img-stage">
             ${mainImg ? `<img id="main-img" src="${escAttr(mainImg)}" alt="${escAttr(p.nombre)}">` : '<span class="noimg">Sin foto todavía</span>'}
-            ${mainImg ? '<span class="zoom-hint">🔍 Ampliar</span>' : ""}
+            ${mainImg ? '<span class="zoom-hint">Ampliar foto</span>' : ""}
             ${imgs.length > 1 ? `
               <button class="gallery-arrow gallery-arrow--prev" id="gal-prev" type="button" aria-label="Foto anterior">‹</button>
               <button class="gallery-arrow gallery-arrow--next" id="gal-next" type="button" aria-label="Foto siguiente">›</button>
@@ -296,7 +311,7 @@ export function renderProductModal(state) {
             <div class="option-head">
               <label class="title" style="margin:0;">Talle</label>
               <button type="button" class="size-guide-trigger" id="toggle-size-guide">
-                📏 ${state.showSizeGuide ? "Ocultar guía de talles" : "Guía de talles"}
+                ${state.showSizeGuide ? "Ocultar guía de talles" : "Guía de talles"}
               </button>
             </div>
             <div class="talle-options">${talleOpts || '<span class="stock-msg">Sin talles cargados</span>'}</div>
@@ -311,14 +326,14 @@ export function renderProductModal(state) {
             </a>
             ${hasAnyStock ? `
               <button class="btn btn-outline modal-cta-cart" id="add-to-cart-btn" type="button" ${ctaDisabled ? "disabled" : ""}>
-                🛒 Agregar al carrito
+                Agregar al carrito
               </button>` : ""}
           </div>
 
           ${c.mensajeEnvios || c.metodosPago ? `
             <div class="modal-trust-strip">
-              ${c.mensajeEnvios ? `<span>🚚 ${escHtml(c.mensajeEnvios)}</span>` : ""}
-              ${c.metodosPago ? `<span>💳 ${escHtml(c.metodosPago)}</span>` : ""}
+              ${c.mensajeEnvios ? `<span><strong>Envíos:</strong> ${escHtml(c.mensajeEnvios)}</span>` : ""}
+              ${c.metodosPago ? `<span><strong>Pagos:</strong> ${escHtml(c.metodosPago)}</span>` : ""}
             </div>` : ""}
 
           ${descHtml ? `<div class="desc desc-rich">${descHtml}</div>` : ""}
@@ -333,6 +348,12 @@ export function renderProductModal(state) {
     if (e.target.id === "overlay") closeProductModal(state);
   });
   $("#modal-close").addEventListener("click", () => closeProductModal(state));
+
+  $("#modal-fav").addEventListener("click", () => {
+    toggleFavorite(state, p.id, p.nombre);
+    renderProductModal(state);
+    if (typeof onFavChangeCallback === "function") onFavChangeCallback();
+  });
 
   $("#modal-share").addEventListener("click", async () => {
     const shareData = {

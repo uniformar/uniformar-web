@@ -39,14 +39,56 @@ const DEFAULT_CONFIG = {
   stockBajoUmbral: 3
 };
 
-const TALLE_RANK = {
-  XXS: 1, XS: 2, S: 3, M: 4, L: 5, XL: 6, XXL: 7, "2XL": 7, "3XL": 8, XXXL: 8, "4XL": 9, "5XL": 10
+const TALLE_ALIASES = {
+  "2XS": "XXS",
+  XXS: "XXS",
+  XS: "XS",
+  S: "S",
+  M: "M",
+  L: "L",
+  XL: "XL",
+  XXL: "2XL",
+  "2XL": "2XL",
+  XXXL: "3XL",
+  "3XL": "3XL",
+  XXXXL: "4XL",
+  "4XL": "4XL",
+  XXXXXL: "5XL",
+  "5XL": "5XL",
+  XXXXXXL: "6XL",
+  "6XL": "6XL",
+  "7XL": "7XL"
 };
+
+const TALLE_RANK = {
+  XXS: 1,
+  XS: 2,
+  S: 3,
+  M: 4,
+  L: 5,
+  XL: 6,
+  "2XL": 7,
+  XXL: 7,
+  "3XL": 8,
+  XXXL: 8,
+  "4XL": 9,
+  "5XL": 10,
+  "6XL": 11,
+  "7XL": 12
+};
+
+function canonicalizarTalle(raw) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return "";
+  const compact = trimmed.toUpperCase().replace(/[\s-]+/g, "");
+  if (TALLE_ALIASES[compact]) return TALLE_ALIASES[compact];
+  return trimmed;
+}
 
 function ordenarTallesObjs(talles) {
   return [...(talles || [])].sort((a, b) => {
-    const ua = String(a && a.talle || "").trim().toUpperCase();
-    const ub = String(b && b.talle || "").trim().toUpperCase();
+    const ua = canonicalizarTalle(a && a.talle).toUpperCase();
+    const ub = canonicalizarTalle(b && b.talle).toUpperCase();
     const ra = TALLE_RANK[ua], rb = TALLE_RANK[ub];
     if (ra && rb) return ra - rb;
     if (ra) return -1;
@@ -68,7 +110,7 @@ const COLOR_FAMILIES = [
   { grupo: "Celeste", keys: ["celeste", "cielo", "aqua", "sky"], hex: "#6EC1E4" },
   { grupo: "Turquesa", keys: ["turquesa", "teal", "esmeralda"], hex: "#1FA6A0" },
   { grupo: "Verde", keys: ["verde", "oliva", "militar", "menta", "musgo", "agua", "sage"], hex: "#2E7D5B" },
-  { grupo: "Rosa", keys: ["rosa", "fucsia", "magenta", "coral", "salmon", "chicle", "nude"], hex: "#E57AA8" },
+  { grupo: "Rosa", keys: ["rosa", "fucsia", "fuccia", "magenta", "coral", "salmon", "chicle", "nude"], hex: "#E57AA8" },
   { grupo: "Violeta", keys: ["violeta", "lila", "lavanda", "morado", "uva", "purpura", "ciruela"], hex: "#7B5EA7" },
   { grupo: "Bordó", keys: ["bordo", "vino", "borgoña", "borgona", "granate"], hex: "#7A1F2B" },
   { grupo: "Rojo", keys: ["rojo", "carmesi", "terracota"], hex: "#C0392B" },
@@ -76,7 +118,7 @@ const COLOR_FAMILIES = [
   { grupo: "Beige", keys: ["beige", "arena", "crema", "camel", "vison", "chocolate", "marron", "cacao"], hex: "#C8B398" },
   { grupo: "Amarillo", keys: ["amarillo", "mostaza", "oro", "dorado"], hex: "#E3B83B" },
   { grupo: "Naranja", keys: ["naranja", "durazno", "mandarina"], hex: "#E07A38" },
-  { grupo: "Estampado", keys: ["estampa", "floreado", "cuadros", "rayado", "lunares", "print"], hex: "#64748B" }
+  { grupo: "Estampado", keys: ["estampa", "floreado", "flores", "cuadros", "rayado", "lunares", "print"], hex: "#64748B" }
 ];
 
 function inferirColorGrupo(colorStr, fallbackNombre) {
@@ -129,7 +171,7 @@ function inferirTela(nombre, descripcion) {
 
 function normalizarTalle(t) {
   return {
-    talle: String(t && t.talle || "").trim(),
+    talle: canonicalizarTalle(t && t.talle),
     stock: Math.max(0, Number(t && t.stock) || 0),
     precio: Math.max(0, Number(t && t.precio) || 0),
     precioAnterior: Math.max(0, Number(t && t.precioAnterior) || 0)
@@ -139,6 +181,22 @@ function normalizarTalle(t) {
 function esProductoV1(p) {
   if (!p || typeof p !== "object") return false;
   return p.schemaVersion !== 2 || (!Array.isArray(p.talles) && Array.isArray(p.colores));
+}
+
+function tieneTallesNoCanonicos(productos) {
+  for (const p of productos || []) {
+    const list = Array.isArray(p && p.talles) ? p.talles : [];
+    const seen = new Set();
+    for (const t of list) {
+      const raw = String(t && t.talle || "").trim();
+      const canon = canonicalizarTalle(raw);
+      if (raw !== canon) return true;
+      const key = canon.toUpperCase();
+      if (key && seen.has(key)) return true;
+      if (key) seen.add(key);
+    }
+  }
+  return false;
 }
 
 function normalizarProductoV2(p) {
@@ -163,8 +221,8 @@ function normalizarProductoV2(p) {
     if (tallesMap.has(key)) {
       const prev = tallesMap.get(key);
       prev.stock += nt.stock;
-      if (nt.precio) prev.precio = nt.precio;
-      if (nt.precioAnterior) prev.precioAnterior = nt.precioAnterior;
+      if (nt.precio && (!prev.precio || nt.stock > 0)) prev.precio = nt.precio;
+      if (nt.precioAnterior && !prev.precioAnterior) prev.precioAnterior = nt.precioAnterior;
     } else {
       tallesMap.set(key, nt);
     }
@@ -195,12 +253,6 @@ function normalizarProductoV2(p) {
   };
 }
 
-/**
- * Convierte una lista de productos (v1 o mixta) a v2 de forma no destructiva.
- * - Si un producto v1 tiene 0 o 1 color: migración 1 a 1 preservando exactamente su ID e imágenes.
- * - Si un producto v1 tiene 2+ colores: se desdobla en N fichas Producto-Color,
- *   preservando todas las imágenes y guardando legacyProductId + legacyColor para reportes/anulaciones.
- */
 function migrarListaProductosV2(productos) {
   const out = [];
   for (const p of productos || []) {
@@ -256,12 +308,8 @@ function migrarListaProductosV2(productos) {
   return out;
 }
 
-/**
- * Encuentra el producto v2 correspondiente a un ítem de venta/compra (tanto v2 como histórico v1).
- */
 function buscarProductoParaItem(productos, item) {
   if (!item) return null;
-  // Si el ítem viene de una venta v1 cuyo producto tenía múltiples colores, priorizar el hermano exacto
   if (item.color) {
     const byLegacy = productos.find(
       (p) => p.legacyProductId === item.productoId && p.legacyColor && normStr(p.legacyColor) === normStr(item.color)
@@ -277,9 +325,12 @@ function buscarProductoParaItem(productos, item) {
   return null;
 }
 
-/**
- * Carga rápida solo para la tienda pública (read-only).
- */
+function buscarTalleObj(prod, talleStr) {
+  if (!prod) return null;
+  const target = canonicalizarTalle(talleStr).toUpperCase();
+  return (prod.talles || []).find((t) => canonicalizarTalle(t.talle).toUpperCase() === target) || null;
+}
+
 async function cargarCatalogoPublico(store) {
   let [config, productos, categorias] = await Promise.all([
     store.get("config", { type: "json" }),
@@ -301,11 +352,6 @@ async function cargarCatalogoPublico(store) {
   return { config, productos, categorias };
 }
 
-/**
- * Carga completa para el panel de administración y funciones transaccionales.
- * Si detecta productos en formato v1, crea automáticamente el respaldo
- * "backup_pre_schema_v2" (si no existe) y migra a v2 de forma atómica.
- */
 async function cargarBase(store) {
   let [config, productos, movimientos, ventas, compras, proveedores, clientes, categorias] = await Promise.all([
     store.get("config", { type: "json" }),
@@ -331,11 +377,23 @@ async function cargarBase(store) {
   config = { ...DEFAULT_CONFIG, ...(config || {}) };
   const rawProductos = productos || [];
   const necesitaMigracionV2 = rawProductos.some(esProductoV1);
+  const necesitaNormTalles = !necesitaMigracionV2 && tieneTallesNoCanonicos(rawProductos);
 
   if (necesitaMigracionV2) {
     const existingBackup = await store.get("backup_pre_schema_v2");
     if (!existingBackup && rawProductos.length) {
       await store.setJSON("backup_pre_schema_v2", {
+        fecha: new Date().toISOString(),
+        cantidadOriginal: rawProductos.length,
+        productos: rawProductos
+      });
+    }
+  }
+
+  if (necesitaNormTalles) {
+    const existingSizeBackup = await store.get("backup_pre_size_norm_v1");
+    if (!existingSizeBackup && rawProductos.length) {
+      await store.setJSON("backup_pre_size_norm_v1", {
         fecha: new Date().toISOString(),
         cantidadOriginal: rawProductos.length,
         productos: rawProductos
@@ -351,7 +409,7 @@ async function cargarBase(store) {
   clientes = clientes || [];
   categorias = categorias || [];
 
-  if (migradoLegacy || necesitaMigracionV2) {
+  if (migradoLegacy || necesitaMigracionV2 || necesitaNormTalles) {
     await Promise.all([
       store.setJSON("config", config),
       store.setJSON("productos", productos)
@@ -367,7 +425,8 @@ async function cargarBase(store) {
     proveedores,
     clientes,
     categorias,
-    schemaMigratedNow: necesitaMigracionV2
+    schemaMigratedNow: necesitaMigracionV2,
+    sizesNormalizedNow: necesitaNormTalles
   };
 }
 
@@ -441,7 +500,7 @@ function sanitizePublicProduct(p) {
     creadoEn: p.creadoEn || "",
     imagenes: Array.isArray(p.imagenes) ? p.imagenes : [],
     talles: (p.talles || []).map((t) => ({
-      talle: t.talle || "",
+      talle: canonicalizarTalle(t.talle),
       stock: Number(t.stock) || 0,
       precio: Number(t.precio) || 0,
       precioAnterior: Number(t.precioAnterior) || 0
@@ -522,10 +581,12 @@ module.exports = {
   normalizarProducto: normalizarProductoV2,
   normalizarProductoV2,
   normalizarTalle,
+  canonicalizarTalle,
   ordenarTallesObjs,
   esProductoV1,
   migrarListaProductosV2,
   buscarProductoParaItem,
+  buscarTalleObj,
   inferirColorGrupo,
   inferirColorHex,
   inferirModeloYColor,

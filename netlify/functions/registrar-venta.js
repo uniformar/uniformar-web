@@ -4,11 +4,11 @@ const {
   guardarBase,
   checkPassword,
   buscarProductoParaItem,
+  buscarTalleObj,
   uid
 } = require("./_store.js");
 const { json, err, parseBody, requireMethod } = require("./_http.js");
 
-// Registra una venta con uno o más ítems (esquema v2: producto -> talles directos).
 exports.handler = async function (event) {
   const badMethod = requireMethod(event, "POST");
   if (badMethod) return badMethod;
@@ -27,7 +27,6 @@ exports.handler = async function (event) {
     const store = uniformarStore();
     const { productos, movimientos, ventas, clientes } = await cargarBase(store);
 
-    // 1) Validar todo antes de descontar
     const detalle = [];
     const pedidosPorVariante = new Map();
 
@@ -37,9 +36,7 @@ exports.handler = async function (event) {
         color: item.colorNombre || item.color
       });
       if (!prod) return err(400, "No encontré ese producto (puede que lo hayas borrado).");
-      const talleObj = (prod.talles || []).find(
-        (t) => String(t.talle).toUpperCase() === String(item.talle || "").toUpperCase()
-      );
+      const talleObj = buscarTalleObj(prod, item.talle);
       if (!talleObj) return err(400, `"${prod.nombre}": no encontré el talle "${item.talle}".`);
       const cantidad = Number(item.cantidad) || 0;
       if (cantidad <= 0) return err(400, `Cantidad inválida para "${prod.nombre}".`);
@@ -63,7 +60,6 @@ exports.handler = async function (event) {
       });
     }
 
-    // 2) Aplicar descuentos y movimientos
     const fecha = new Date().toISOString();
     const ventaId = uid("v");
     let total = 0, costoTotal = 0;

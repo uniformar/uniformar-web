@@ -34,12 +34,6 @@ export function stripHtml(raw) {
 
 const SAFE_TAGS = new Set(["P", "BR", "STRONG", "B", "EM", "I", "UL", "OL", "LI"]);
 
-/**
- * Sanitiza descripciones que pueden contener HTML básico (<p>, <strong>, <br>, <ul>, <li>)
- * heredado de importaciones (ej. EmprendeTienda), bloqueando cualquier script o atributo,
- * y omite automáticamente líneas fijas del tipo "Talles disponibles: ..." para que nunca
- * contradigan el stock real del catálogo.
- */
 export function sanitizeRichDescription(raw) {
   const input = String(raw || "").trim();
   if (!input) return "";
@@ -95,14 +89,63 @@ export function waLink(number, text) {
   return `https://wa.me/${n}${text ? "?text=" + encodeURIComponent(text) : ""}`;
 }
 
+const TALLE_ALIASES = {
+  "2XS": "XXS",
+  XXS: "XXS",
+  XS: "XS",
+  S: "S",
+  M: "M",
+  L: "L",
+  XL: "XL",
+  XXL: "2XL",
+  "2XL": "2XL",
+  XXXL: "3XL",
+  "3XL": "3XL",
+  XXXXL: "4XL",
+  "4XL": "4XL",
+  XXXXXL: "5XL",
+  "5XL": "5XL",
+  XXXXXXL: "6XL",
+  "6XL": "6XL",
+  "7XL": "7XL"
+};
+
+export function canonicalTalle(raw) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return "";
+  const compact = trimmed.toUpperCase().replace(/[\s-]+/g, "");
+  if (TALLE_ALIASES[compact]) return TALLE_ALIASES[compact];
+  return trimmed;
+}
+
 const TALLE_RANK = {
-  XXS: 1, XS: 2, S: 3, M: 4, L: 5, XL: 6, XXL: 7, "2XL": 7, "3XL": 8, XXXL: 8, "4XL": 9, "5XL": 10
+  XXS: 1,
+  XS: 2,
+  S: 3,
+  M: 4,
+  L: 5,
+  XL: 6,
+  "2XL": 7,
+  XXL: 7,
+  "3XL": 8,
+  XXXL: 8,
+  "4XL": 9,
+  "5XL": 10,
+  "6XL": 11,
+  "7XL": 12
 };
 
 export function sortTalles(list) {
-  return [...list].sort((a, b) => {
-    const ua = String(a || "").trim().toUpperCase();
-    const ub = String(b || "").trim().toUpperCase();
+  const unique = new Map();
+  (list || []).forEach((item) => {
+    const canon = canonicalTalle(item);
+    if (!canon) return;
+    const key = canon.toUpperCase();
+    if (!unique.has(key)) unique.set(key, canon);
+  });
+  return [...unique.values()].sort((a, b) => {
+    const ua = a.toUpperCase();
+    const ub = b.toUpperCase();
     const ra = TALLE_RANK[ua];
     const rb = TALLE_RANK[ub];
     if (ra && rb) return ra - rb;

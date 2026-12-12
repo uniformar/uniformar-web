@@ -22,13 +22,14 @@ exports.handler = async function () {
     const leidoMedia = await mStore.get("diagnostico");
     resultado.mediaStoreOk = leidoMedia === marca ? "FUNCIONA CORRECTAMENTE ✓" : "Falló lectura en media store";
 
-    const [rawProds, ventas, compras, movimientos, backupMedia, backupV2] = await Promise.all([
+    const [rawProds, ventas, compras, movimientos, backupMedia, backupV2, backupSizes] = await Promise.all([
       store.get("productos", { type: "json" }),
       store.get("ventas", { type: "json" }),
       store.get("compras", { type: "json" }),
       store.get("movimientos", { type: "json" }),
       store.get("backup_pre_media_v1"),
-      store.get("backup_pre_schema_v2")
+      store.get("backup_pre_schema_v2"),
+      store.get("backup_pre_size_norm_v1")
     ]);
     const { config, productos, categorias } = await cargarCatalogoPublico(store);
     const mediaStats = getMediaStats(config, productos);
@@ -39,6 +40,7 @@ exports.handler = async function () {
       schemaPersistidoV2: todosV2,
       backupMediaExiste: !!backupMedia,
       backupSchemaV2Existe: !!backupV2,
+      backupSizesNormExiste: !!backupSizes,
       cantidadProductos: productos.length,
       cantidadVentasActivas: (ventas || []).filter((v) => !v.anulada).length,
       cantidadVentasAnuladas: (ventas || []).filter((v) => v.anulada).length,

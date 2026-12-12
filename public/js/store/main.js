@@ -15,7 +15,18 @@ import {
 } from "./filters.js";
 import { renderCatalog } from "./catalog.js";
 import { renderCartBadge, openCartModal, closeCartModal } from "./cart.js";
-import { openProductModal, closeProductModal, closeLightbox } from "./product-modal.js";
+import {
+  pruneFavorites,
+  renderFavoritesBadge,
+  openFavoritesModal,
+  closeFavoritesModal
+} from "./favorites.js";
+import {
+  openProductModal,
+  closeProductModal,
+  closeLightbox,
+  setModalFavoriteCallback
+} from "./product-modal.js";
 
 function applyBranding() {
   const c = storeState.config || {};
@@ -30,7 +41,13 @@ function applyBranding() {
   $("#foot-envios").textContent = c.mensajeEnvios || "";
 
   const eyebrow = $("#hero-eyebrow");
-  if (eyebrow && c.ubicacion) eyebrow.textContent = `Uniformes de salud · ${c.ubicacion}`;
+  if (eyebrow && c.ubicacion) eyebrow.textContent = `Indumentaria clínica · ${c.ubicacion}`;
+
+  const ann = $("#announcement-bar-text");
+  if (ann) {
+    const parts = [c.ubicacion, c.mensajeEnvios, c.metodosPago].filter(Boolean);
+    ann.textContent = parts.length ? parts.join("  ·  ") : "Stock actualizado en tiempo real · Consultá y coordiná por WhatsApp";
+  }
 
   const ig = c.instagram ? `https://www.instagram.com/${c.instagram.replace("@", "")}/` : "#";
   const wa = waLink(c.whatsapp, `Hola! Vengo de la web de ${c.nombreTienda || "UniformAR"} 🙂`);
@@ -57,7 +74,7 @@ function applyBranding() {
   if (heroSection) {
     if (c.bannerDataUrl) {
       heroSection.classList.add("has-banner");
-      heroSection.style.backgroundImage = `linear-gradient(180deg, rgba(5,57,108,.62), rgba(5,57,108,.82)), url("${c.bannerDataUrl}")`;
+      heroSection.style.backgroundImage = `linear-gradient(180deg, rgba(5,57,108,.65), rgba(5,57,108,.85)), url("${c.bannerDataUrl}")`;
       heroSection.style.backgroundSize = "cover";
       heroSection.style.backgroundPosition = "center";
     } else {
@@ -97,7 +114,8 @@ function updateStoreView(updateUrl = true) {
     onEnableOutOfStock: () => {
       buildFilterOptions();
       updateStoreView(true);
-    }
+    },
+    onFavoriteChange: () => updateStoreView(false)
   });
 }
 
@@ -108,10 +126,12 @@ async function loadData() {
     storeState.products = (data.products || []).filter((p) => p.activo !== false);
     storeState.categorias = data.categorias || [];
 
+    pruneFavorites(storeState);
     applyBranding();
     const { hasFilterParams, productId } = hydrateFiltersFromUrl();
     updateStoreView(false);
     renderCartBadge(storeState.cart);
+    renderFavoritesBadge(storeState.favorites);
 
     if (productId) {
       openProductModal(storeState, productId, storeState.filters.talle);
@@ -126,6 +146,7 @@ async function loadData() {
 
 function initGlobalEvents() {
   initFilterEvents(updateStoreView);
+  setModalFavoriteCallback(() => updateStoreView(false));
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
@@ -135,6 +156,7 @@ function initGlobalEvents() {
         closeProductModal(storeState);
       } else {
         closeCartModal();
+        closeFavoritesModal();
       }
     }
   });
@@ -158,6 +180,16 @@ function initGlobalEvents() {
 
   const cartBtn = $("#cart-btn");
   if (cartBtn) cartBtn.addEventListener("click", () => openCartModal(storeState));
+
+  const favBtn = $("#fav-btn");
+  if (favBtn) {
+    favBtn.addEventListener("click", () =>
+      openFavoritesModal(storeState, {
+        onOpenProduct: (id, talle) => openProductModal(storeState, id, talle),
+        onUpdate: () => updateStoreView(false)
+      })
+    );
+  }
 
   $("#year").textContent = new Date().getFullYear();
 }

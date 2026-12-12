@@ -22,7 +22,8 @@ exports.handler = async function (event) {
       proveedores,
       clientes,
       categorias,
-      schemaMigratedNow
+      schemaMigratedNow,
+      sizesNormalizedNow
     } = await cargarBase(store);
     const mediaStats = getMediaStats(config, productos);
 
@@ -37,7 +38,8 @@ exports.handler = async function (event) {
       categorias,
       mediaStats,
       schemaVersion: 2,
-      schemaMigratedNow: !!schemaMigratedNow
+      schemaMigratedNow: !!schemaMigratedNow,
+      sizesNormalizedNow: !!sizesNormalizedNow
     });
   } catch (e) {
     return err(500, "No se pudo leer la información del panel", e && e.message);

@@ -1,4 +1,4 @@
-import { escHtml, escAttr, norm, stripHtml, sortTalles } from "../shared/format.js";
+import { escHtml, escAttr, norm, stripHtml, sortTalles, canonicalTalle } from "../shared/format.js";
 import { $, $$, toast } from "../shared/ui.js";
 import {
   totalStock,
@@ -25,6 +25,7 @@ function getBasePoolForSizes() {
   const q = norm(f.q.trim());
   return storeState.products.filter((p) => {
     if (!f.incluirAgotados && totalStock(p) <= 0) return false;
+    if (f.soloFavoritos && !storeState.favorites.includes(p.id)) return false;
     if (!matchesSearch(p, q)) return false;
     if (!matchesMetaFilters(p, { cat: f.cat, color: f.color, tela: f.tela })) return false;
     if (f.soloOfertas && !hasOffer(p)) return false;
@@ -89,18 +90,17 @@ export function renderSizeBar(onChange) {
   const f = storeState.filters;
   const basePool = getBasePoolForSizes();
 
-  // Mostrar todos los talles existentes en el catálogo con stock (o todos si incluirAgotados)
   const allCatalogSizes = new Set();
   storeState.products.forEach((p) => {
     const szs = f.incluirAgotados ? allTalles(p) : availableTalles(p);
-    szs.forEach((t) => allCatalogSizes.add(t));
+    szs.forEach((t) => allCatalogSizes.add(canonicalTalle(t)));
   });
 
   const countBySize = new Map();
   basePool.forEach((p) => {
     const szs = f.incluirAgotados ? allTalles(p) : availableTalles(p);
     szs.forEach((t) => {
-      const key = String(t).trim().toUpperCase();
+      const key = canonicalTalle(t).toUpperCase();
       countBySize.set(key, (countBySize.get(key) || 0) + 1);
     });
   });
@@ -113,9 +113,9 @@ export function renderSizeBar(onChange) {
       <span class="sp-cnt">${basePool.length}</span>
     </button>
     ${ordered.map((t) => {
-      const key = String(t).trim().toUpperCase();
+      const key = canonicalTalle(t).toUpperCase();
       const cnt = countBySize.get(key) || 0;
-      const isSelected = f.talle && f.talle.toUpperCase() === key;
+      const isSelected = f.talle && canonicalTalle(f.talle).toUpperCase() === key;
       const isEmpty = cnt === 0 && !isSelected;
       return `
         <button class="size-pill ${isSelected ? "active" : ""} ${isEmpty ? "is-empty" : ""}" data-size-pill="${escAttr(t)}" type="button">
@@ -126,7 +126,7 @@ export function renderSizeBar(onChange) {
 
   $$("[data-size-pill]", bar).forEach((btn) =>
     btn.addEventListener("click", () => {
-      const val = btn.getAttribute("data-size-pill");
+      const val = canonicalTalle(btn.getAttribute("data-size-pill"));
       storeState.filters.talle = storeState.filters.talle === val ? "" : val;
       onChange(true);
     })
@@ -145,6 +145,7 @@ export function renderActiveChips(onChange) {
   if (f.tela) chips.push({ key: "tela", label: `Tela: ${f.tela}` });
   if (f.q.trim()) chips.push({ key: "q", label: `Búsqueda: "${f.q.trim()}"` });
   if (f.soloOfertas) chips.push({ key: "soloOfertas", label: "Solo ofertas" });
+  if (f.soloFavoritos) chips.push({ key: "soloFavoritos", label: "Mis favoritos" });
   if (f.incluirAgotados) chips.push({ key: "incluirAgotados", label: "Incluye sin stock" });
 
   if (!chips.length) {
@@ -169,7 +170,7 @@ export function renderActiveChips(onChange) {
   $$("[data-rm-filter]", wrap).forEach((btn) =>
     btn.addEventListener("click", () => {
       const k = btn.getAttribute("data-rm-filter");
-      if (k === "soloOfertas" || k === "incluirAgotados") storeState.filters[k] = false;
+      if (k === "soloOfertas" || k === "soloFavoritos" || k === "incluirAgotados") storeState.filters[k] = false;
       else storeState.filters[k] = "";
       syncInputsFromState();
       if (k === "incluirAgotados") buildFilterOptions();
@@ -203,11 +204,26 @@ export function syncInputsFromState() {
   const offerBtn = $("#f-ofertas-btn");
   if (offerBtn) offerBtn.classList.toggle("active", !!f.soloOfertas);
 
+  const favChip = $("#f-favoritos-btn");
+  if (favChip) {
+    const favCount = (storeState.favorites || []).length;
+    if (favCount === 0 && f.soloFavoritos) f.soloFavoritos = false;
+    favChip.classList.toggle("hidden", favCount === 0);
+    favChip.classList.toggle("active", !!f.soloFavoritos);
+    favChip.textContent = `♥ Favoritos (${favCount})`;
+  }
+
   const oosToggle = $("#f-agotados");
   if (oosToggle) oosToggle.checked = !!f.incluirAgotados;
 
-  // Badge de filtros activos en botón móvil "Filtros"
-  const secondaryCount = [f.cat, f.color, f.tela, f.soloOfertas ? "1" : "", f.incluirAgotados ? "1" : ""].filter(Boolean).length;
+  const secondaryCount = [
+    f.cat,
+    f.color,
+    f.tela,
+    f.soloOfertas ? "1" : "",
+    f.soloFavoritos ? "1" : "",
+    f.incluirAgotados ? "1" : ""
+  ].filter(Boolean).length;
   const badge = $("#filters-active-count");
   if (badge) {
     badge.textContent = secondaryCount ? String(secondaryCount) : "";
@@ -234,14 +250,15 @@ export function hydrateFiltersFromUrl() {
     f.orden = ordenParam;
   }
 
-  // Reconstruir opciones considerando incluirAgotados
   buildFilterOptions();
 
   const rawTalle = params.get("talle");
   if (rawTalle) {
+    // Unifica automáticamente ?talle=XXL a 2XL (y XXXL a 3XL)
+    const canon = canonicalTalle(rawTalle);
     const allSz = new Set();
     storeState.products.forEach((p) => allTalles(p).forEach((t) => allSz.add(t)));
-    f.talle = findMatchingOption([...allSz], rawTalle) || rawTalle.trim().toUpperCase();
+    f.talle = findMatchingOption([...allSz], canon) || canon;
   }
 
   const rawCat = params.get("cat") || params.get("categoria");
@@ -277,7 +294,7 @@ export function syncUrlFromFilters() {
     if (val) url.searchParams.set(key, val);
     else url.searchParams.delete(key);
   };
-  setOrDel("talle", f.talle);
+  setOrDel("talle", f.talle ? canonicalTalle(f.talle) : "");
   setOrDel("cat", f.cat);
   setOrDel("color", f.color);
   setOrDel("tela", f.tela);
@@ -293,6 +310,7 @@ export function computeFilteredProducts() {
   const q = norm(f.q.trim());
 
   const list = storeState.products.filter((p) => {
+    if (f.soloFavoritos && !storeState.favorites.includes(p.id)) return false;
     if (!matchesSearch(p, q)) return false;
     if (!matchesMetaFilters(p, { cat: f.cat, color: f.color, tela: f.tela })) return false;
     if (f.soloOfertas && !hasOffer(p, f.talle)) return false;
@@ -307,7 +325,6 @@ export function computeFilteredProducts() {
     return true;
   });
 
-  // Si incluye agotados, ordenar siempre los que tienen stock disponible primero
   const stockPriority = (p) => {
     if (!f.incluirAgotados) return 0;
     const ok = f.talle ? hasStockForFilter(p, { talle: f.talle }) : totalStock(p) > 0;
@@ -344,7 +361,7 @@ export function renderResultsHeader() {
 
   const shareSearchBtn = $("#share-search-btn");
   if (shareSearchBtn) {
-    shareSearchBtn.textContent = f.talle ? `🔗 Copiar link Talle ${f.talle}` : "🔗 Copiar link";
+    shareSearchBtn.textContent = f.talle ? `Copiar link Talle ${f.talle}` : "Copiar link";
   }
 }
 
@@ -384,6 +401,14 @@ export function initFilterEvents(onChange) {
   if (offerBtn) {
     offerBtn.addEventListener("click", () => {
       storeState.filters.soloOfertas = !storeState.filters.soloOfertas;
+      onChange(true);
+    });
+  }
+
+  const favChip = $("#f-favoritos-btn");
+  if (favChip) {
+    favChip.addEventListener("click", () => {
+      storeState.filters.soloFavoritos = !storeState.filters.soloFavoritos;
       onChange(true);
     });
   }

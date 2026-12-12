@@ -4,6 +4,8 @@ const {
   guardarBase,
   checkPassword,
   buscarProductoParaItem,
+  buscarTalleObj,
+  canonicalizarTalle,
   ordenarTallesObjs,
   uid
 } = require("./_store.js");
@@ -36,11 +38,10 @@ exports.handler = async function (event) {
         color: item.colorNombre || item.color
       });
       if (!prod) return err(400, "No encontré ese producto (puede que lo hayas borrado).");
-      const talleStr = String(item.talle || "").trim();
+      const talleStr = canonicalizarTalle(item.talle);
       if (!talleStr) return err(400, `Falta el talle para "${prod.nombre}".`);
-      let talleObj = (prod.talles || []).find((t) => String(t.talle).toUpperCase() === talleStr.toUpperCase());
+      let talleObj = buscarTalleObj(prod, talleStr);
       if (!talleObj) {
-        // Si compraste un talle que todavía no estaba creado, lo agrega con el precio de referencia del producto
         const precioRef = (prod.talles && prod.talles[0] && prod.talles[0].precio) || 0;
         talleObj = { talle: talleStr, stock: 0, precio: precioRef, precioAnterior: 0 };
         prod.talles.push(talleObj);

@@ -366,3 +366,6 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
 .desc-rich p:last-child { margin-bottom: 0; }
 .desc-rich strong, .desc-rich b { color: var(--color-gray-900); font-weight: 600; }
 .desc-rich ul, .desc-rich ol { margin: 4px 0 8px 18px; padding: 0; }
+
+/* Utilidad global de visibilidad (evita conflictos con display inline) */
+.hidden { display: none !important; }

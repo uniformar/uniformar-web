@@ -95,6 +95,8 @@ async function loadAdminData() {
     renderAllViews();
     if (data.schemaMigratedNow) {
       toast("Catálogo migrado automáticamente a estructura v2 con respaldo previo (backup_pre_schema_v2) ✓", false, true);
+    } else if (data.sizesNormalizedNow) {
+      toast("Talles unificados (XXL → 2XL) con respaldo previo automático ✓", false, true);
     }
   } catch (err) {
     state.loaded = false;

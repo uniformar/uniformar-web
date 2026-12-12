@@ -1,4 +1,5 @@
 import { loadCart } from "./cart.js";
+import { loadFavorites } from "./favorites.js";
 
 export const storeState = {
   config: {},
@@ -11,6 +12,7 @@ export const storeState = {
   showSizeGuide: false,
   lightboxOpen: false,
   cart: loadCart(),
+  favorites: loadFavorites(),
   filters: {
     q: "",
     talle: "",
@@ -19,6 +21,7 @@ export const storeState = {
     tela: "",
     orden: "orden",
     soloOfertas: false,
+    soloFavoritos: false,
     incluirAgotados: false
   }
 };
@@ -32,6 +35,7 @@ export function resetFiltersState() {
     tela: "",
     orden: "orden",
     soloOfertas: false,
+    soloFavoritos: false,
     incluirAgotados: false
   };
 }

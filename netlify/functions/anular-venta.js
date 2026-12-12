@@ -4,16 +4,13 @@ const {
   guardarBase,
   checkPassword,
   buscarProductoParaItem,
+  buscarTalleObj,
+  canonicalizarTalle,
   ordenarTallesObjs,
   uid
 } = require("./_store.js");
 const { json, err, parseBody, requireMethod } = require("./_http.js");
 
-// Anula una venta existente de forma atómica:
-// - Devuelve el stock de cada prenda (incluso si el talle se había borrado)
-// - Descuenta la deuda del cliente si la venta había sido fiada
-// - Marca la venta como anulada (conserva trazabilidad, pero sale de totales/reportes)
-// - Deja un movimiento ANULACION_VENTA por cada ítem
 exports.handler = async function (event) {
   const badMethod = requireMethod(event, "POST");
   if (badMethod) return badMethod;
@@ -41,19 +38,17 @@ exports.handler = async function (event) {
     const nuevosMovimientos = [];
     const productosNoEncontrados = [];
 
-    // Reponer cada ítem vigente de la venta
     for (const item of venta.items || []) {
       const cant = Number(item.cantidad) || 0;
       if (cant <= 0) continue;
 
+      const talleCanon = canonicalizarTalle(item.talle);
       const prod = buscarProductoParaItem(productos, item);
       if (prod) {
-        let talleObj = (prod.talles || []).find(
-          (t) => String(t.talle).toUpperCase() === String(item.talle || "").toUpperCase()
-        );
+        let talleObj = buscarTalleObj(prod, talleCanon);
         if (!talleObj) {
           talleObj = {
-            talle: String(item.talle || "").trim(),
+            talle: talleCanon,
             stock: 0,
             precio: Number(item.precioUnitario) || 0,
             precioAnterior: 0
@@ -64,7 +59,7 @@ exports.handler = async function (event) {
         talleObj.stock += cant;
         prod.updatedAt = now;
       } else {
-        productosNoEncontrados.push(`${item.productoNombre} (${item.talle})`);
+        productosNoEncontrados.push(`${item.productoNombre} (${talleCanon})`);
       }
 
       const mov = {
@@ -74,7 +69,7 @@ exports.handler = async function (event) {
         productoId: prod ? prod.id : item.productoId,
         productoNombre: item.productoNombre,
         color: (prod && prod.color) || item.color || "",
-        talle: item.talle,
+        talle: talleCanon,
         cantidad: cant,
         motivo,
         ventaId: venta.id
@@ -83,7 +78,6 @@ exports.handler = async function (event) {
       nuevosMovimientos.push(mov);
     }
 
-    // Si fue fiado, descontar el total vigente de la deuda del cliente
     if (venta.esFiado && venta.clienteId) {
       const cli = clientes.find((c) => c.id === venta.clienteId);
       if (cli) {

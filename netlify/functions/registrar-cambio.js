@@ -4,15 +4,13 @@ const {
   guardarBase,
   checkPassword,
   buscarProductoParaItem,
+  buscarTalleObj,
+  canonicalizarTalle,
   ordenarTallesObjs,
   uid
 } = require("./_store.js");
 const { json, err, parseBody, requireMethod } = require("./_http.js");
 
-// Registra un cambio de prenda en un solo paso atómico:
-// 1) Reingresa stock del ambo/talle devuelto (+cantidad, movimiento CAMBIO_ENTRADA)
-// 2) Descuenta stock del ambo/talle entregado (-cantidad, movimiento CAMBIO_SALIDA)
-// 3) Si está vinculado a una venta reciente, actualiza su ítem, total, ganancia y deuda si era fiada.
 exports.handler = async function (event) {
   const badMethod = requireMethod(event, "POST");
   if (badMethod) return badMethod;
@@ -61,28 +59,22 @@ exports.handler = async function (event) {
     });
     if (!prodEnt) return err(404, "No encontré el producto nuevo a entregar.");
 
-    const talleEnt = (prodEnt.talles || []).find(
-      (t) => String(t.talle).toUpperCase() === String(entregado.talle).toUpperCase()
-    );
+    const talleEnt = buscarTalleObj(prodEnt, entregado.talle);
     if (!talleEnt) return err(400, `"${prodEnt.nombre}": no encontré el talle "${entregado.talle}".`);
 
-    // Evitar cambio idéntico sin efecto
-    if (prodDev.id === prodEnt.id && String(devuelto.talle).toUpperCase() === String(talleEnt.talle).toUpperCase()) {
+    const talleDevCanon = canonicalizarTalle(devuelto.talle);
+    if (prodDev.id === prodEnt.id && talleDevCanon.toUpperCase() === talleEnt.talle.toUpperCase()) {
       return err(400, "El producto y talle nuevo son iguales al devuelto.");
     }
 
-    // Validar stock disponible del nuevo ambo antes de tocar nada
     if (talleEnt.stock < cantidad) {
       return err(409, `Sin stock suficiente de ${prodEnt.nombre} talle ${talleEnt.talle} (quedan ${talleEnt.stock}).`);
     }
 
-    // Buscar o recrear talle devuelto
-    let talleDev = (prodDev.talles || []).find(
-      (t) => String(t.talle).toUpperCase() === String(devuelto.talle).toUpperCase()
-    );
+    let talleDev = buscarTalleObj(prodDev, talleDevCanon);
     if (!talleDev) {
       talleDev = {
-        talle: String(devuelto.talle).trim(),
+        talle: talleDevCanon,
         stock: 0,
         precio: Number(devuelto.precioUnitario) || 0,
         precioAnterior: 0
@@ -106,7 +98,6 @@ exports.handler = async function (event) {
     const diferencia = (precioEntUnit - precioDevUnit) * cantidad;
     const diffCosto = (costoEntUnit - costoDevUnit) * cantidad;
 
-    // 1) Aplicar movimiento de stock
     talleDev.stock += cantidad;
     talleEnt.stock -= cantidad;
     prodDev.updatedAt = now;
@@ -140,7 +131,6 @@ exports.handler = async function (event) {
     };
     movimientos.push(movEntrada, movSalida);
 
-    // 2) Si está vinculado a una venta, actualizar el registro de venta para mantener caja y reportes exactos
     const cambioReg = {
       id: cambioId,
       fecha: now,
@@ -165,11 +155,10 @@ exports.handler = async function (event) {
     };
 
     if (venta) {
-      // Actualizar ítems vigentes de la venta para que una eventual anulación posterior devuelva el producto correcto
       const itemIndex = typeof body.itemIndex === "number" ? body.itemIndex : (venta.items || []).findIndex(
         (it) =>
           (it.productoId === prodDev.id || it.productoId === prodDev.legacyProductId) &&
-          String(it.talle).toUpperCase() === String(talleDev.talle).toUpperCase() &&
+          canonicalizarTalle(it.talle).toUpperCase() === talleDev.talle.toUpperCase() &&
           (Number(it.cantidad) || 0) >= cantidad
       );
 
