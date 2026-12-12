@@ -2,6 +2,7 @@ import { $, $$, toast } from "../shared/ui.js";
 import { state, callAdminApi, onRefresh } from "./state.js";
 import { initAuth } from "./auth.js";
 import { renderMigrationBanner } from "./media.js";
+import { renderQuickDesk, initQuickDeskEvents } from "./quick-desk.js";
 import { renderDashboard } from "./dashboard.js";
 import { populateVentaPicker, renderVentasRecientes, initSalesEvents } from "./sales.js";
 import {
@@ -25,6 +26,14 @@ function switchTab(tabName) {
   $$(".tab-panel").forEach((p) => p.classList.add("hidden"));
   const target = $("#tab-" + tabName);
   if (target) target.classList.remove("hidden");
+
+  // Mostrar el ticket flotante solo si estamos en Despacho Rápido
+  const dock = $("#qd-dock");
+  if (dock && tabName !== "despacho") {
+    dock.classList.add("hidden");
+  } else if (tabName === "despacho") {
+    renderQuickDesk();
+  }
 }
 
 function initTabs() {
@@ -38,6 +47,7 @@ function initTabs() {
 }
 
 function renderAllViews() {
+  renderQuickDesk();
   renderConfig();
   renderProductList();
   populateBulkPriceFilters();
@@ -99,6 +109,7 @@ async function loadAdminData() {
 onRefresh(() => renderAllViews());
 
 initTabs();
+initQuickDeskEvents();
 initSalesEvents();
 initPurchasesEvents();
 initStockEvents();

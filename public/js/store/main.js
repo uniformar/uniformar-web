@@ -1,4 +1,4 @@
-import { escHtml, escAttr, norm, waLink, sortTalles } from "../shared/format.js";
+import { escHtml, escAttr, norm, stripHtml, waLink, sortTalles } from "../shared/format.js";
 import { $, $$ } from "../shared/ui.js";
 import { apiGet } from "../shared/api.js";
 import { totalStock, availableTalles, hasStockForFilter, minPrice, priceRange, hasOffer } from "../shared/stock.js";
@@ -102,7 +102,43 @@ function buildFilterOptions() {
   fillSelect($("#f-color"), [...colores].sort((a, b) => a.localeCompare(b, "es")), "Todos los colores");
 }
 
-function applyFilters() {
+function setSelectCaseInsensitive(sel, rawValue) {
+  if (!rawValue) return;
+  const target = norm(rawValue);
+  const opt = [...sel.options].find((o) => norm(o.value) === target);
+  if (opt) sel.value = opt.value;
+}
+
+function hydrateFiltersFromUrl() {
+  const params = new URLSearchParams(location.search);
+  const q = params.get("q");
+  const cat = params.get("cat") || params.get("categoria");
+  const talle = params.get("talle");
+  const color = params.get("color");
+  if (q) $("#f-search").value = q;
+  if (cat) setSelectCaseInsensitive($("#f-categoria"), cat);
+  if (talle) setSelectCaseInsensitive($("#f-talle"), talle);
+  if (color) setSelectCaseInsensitive($("#f-color"), color);
+  return {
+    hasFilterParams: !!(q || cat || talle || color),
+    productId: params.get("p") || ""
+  };
+}
+
+function syncUrlFromFilters() {
+  const url = new URL(location.href);
+  const setOrDel = (key, val) => {
+    if (val) url.searchParams.set(key, val);
+    else url.searchParams.delete(key);
+  };
+  setOrDel("q", $("#f-search").value.trim());
+  setOrDel("cat", $("#f-categoria").value);
+  setOrDel("talle", $("#f-talle").value);
+  setOrDel("color", $("#f-color").value);
+  history.replaceState(null, "", url.pathname + (url.search || "") + url.hash);
+}
+
+function applyFilters(updateUrl = true) {
   const q = norm($("#f-search").value.trim());
   const cat = $("#f-categoria").value;
   const talle = $("#f-talle").value;
@@ -112,7 +148,7 @@ function applyFilters() {
   state.filtered = state.products.filter((p) => {
     if (totalStock(p) <= 0) return false;
     if (q) {
-      const hay = norm(`${p.nombre} ${p.modeloBase || ""} ${p.color || ""} ${p.colorGrupo || ""} ${p.tela || ""} ${p.categoria || ""} ${p.descripcion || ""}`);
+      const hay = norm(`${p.nombre} ${p.modeloBase || ""} ${p.color || ""} ${p.colorGrupo || ""} ${p.tela || ""} ${p.categoria || ""} ${stripHtml(p.descripcion || "")}`);
       if (!q.split(/\s+/).every((word) => hay.includes(word))) return false;
     }
     if (cat && p.categoria !== cat) return false;
@@ -128,6 +164,8 @@ function applyFilters() {
   const clearBtn = $("#f-clear");
   clearBtn.hidden = !anyFilter;
   clearBtn.style.display = anyFilter ? "inline" : "none";
+
+  if (updateUrl) syncUrlFromFilters();
   renderGrid();
 }
 
@@ -183,8 +221,16 @@ async function loadData() {
     state.categorias = data.categorias || [];
     applyBranding();
     buildFilterOptions();
-    applyFilters();
+    const { hasFilterParams, productId } = hydrateFiltersFromUrl();
+    applyFilters(false);
     renderCartBadge(state.cart);
+
+    if (productId) {
+      openProductModal(state, productId, $("#f-talle").value);
+    } else if (hasFilterParams) {
+      const catEl = $("#catalogo");
+      if (catEl) catEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   } catch (err) {
     $("#grid-container").innerHTML = `<div class="empty-state"><h3>No se pudo cargar el catálogo</h3><p>Volvé a intentar en unos minutos. (${escHtml(err.message)})</p></div>`;
   }
@@ -192,8 +238,8 @@ async function loadData() {
 
 function initEvents() {
   ["#f-search", "#f-categoria", "#f-talle", "#f-color", "#f-orden"].forEach((sel) => {
-    document.addEventListener("input", (e) => { if (e.target.matches(sel)) applyFilters(); });
-    document.addEventListener("change", (e) => { if (e.target.matches(sel)) applyFilters(); });
+    document.addEventListener("input", (e) => { if (e.target.matches(sel)) applyFilters(true); });
+    document.addEventListener("change", (e) => { if (e.target.matches(sel)) applyFilters(true); });
   });
 
   $("#f-clear").addEventListener("click", () => {
@@ -202,7 +248,7 @@ function initEvents() {
     $("#f-talle").value = "";
     $("#f-color").value = "";
     $("#f-orden").value = "orden";
-    applyFilters();
+    applyFilters(true);
   });
 
   document.addEventListener("keydown", (e) => {

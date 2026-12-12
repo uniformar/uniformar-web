@@ -25,6 +25,67 @@ export function norm(str) {
     .replace(/[\u0300-\u036f]/g, "");
 }
 
+export function stripHtml(raw) {
+  const s = String(raw || "");
+  if (!s.includes("<")) return s;
+  const doc = new DOMParser().parseFromString(s, "text/html");
+  return (doc.body && doc.body.textContent) || "";
+}
+
+const SAFE_TAGS = new Set(["P", "BR", "STRONG", "B", "EM", "I", "UL", "OL", "LI"]);
+
+/**
+ * Sanitiza descripciones que pueden contener HTML básico (<p>, <strong>, <br>, <ul>, <li>)
+ * heredado de importaciones (ej. EmprendeTienda), bloqueando cualquier script o atributo,
+ * y omite automáticamente líneas fijas del tipo "Talles disponibles: ..." para que nunca
+ * contradigan el stock real del catálogo.
+ */
+export function sanitizeRichDescription(raw) {
+  const input = String(raw || "").trim();
+  if (!input) return "";
+
+  const isStaticSizesLine = (text) => /^talles?\s+disponibles?\s*:/i.test(norm(text).trim());
+
+  if (!/<[a-z][\s\S]*>/i.test(input)) {
+    const lines = input
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !isStaticSizesLine(l));
+    return lines.map((l) => `<p>${escHtml(l)}</p>`).join("");
+  }
+
+  const doc = new DOMParser().parseFromString(input, "text/html");
+
+  function cleanNode(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      return escHtml(node.textContent || "");
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return "";
+
+    const tag = node.tagName.toUpperCase();
+    if (tag === "SCRIPT" || tag === "STYLE" || tag === "IFRAME" || tag === "OBJECT") {
+      return "";
+    }
+
+    const inner = [...node.childNodes].map(cleanNode).join("");
+    if (tag === "BR") return "<br>";
+
+    const textOnly = (node.textContent || "").trim();
+    if ((tag === "P" || tag === "LI" || tag === "DIV") && isStaticSizesLine(textOnly)) {
+      return "";
+    }
+
+    if (SAFE_TAGS.has(tag)) {
+      if (!inner.trim()) return "";
+      const lower = tag.toLowerCase();
+      return `<${lower}>${inner}</${lower}>`;
+    }
+    return inner;
+  }
+
+  return [...doc.body.childNodes].map(cleanNode).join("").trim();
+}
+
 export function uid(prefix = "p") {
   return prefix + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }

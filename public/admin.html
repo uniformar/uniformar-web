@@ -5,181 +5,100 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Administración · UniformAR</title>
 <meta name="robots" content="noindex,nofollow">
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css">
-<style>
-  body { background: #F1EEE7; }
-  .admin-header { background: var(--navy); padding: 16px 0; }
-  .admin-header .container { display:flex; align-items:center; justify-content:space-between; }
-  .admin-header img { height: 30px; filter: brightness(0) invert(1); }
-  .admin-header .actions { display:flex; gap:10px; align-items:center; }
-  .admin-header a.view-store { color:#cddcec; font-size:.85rem; }
-  .admin-wrap { max-width: 1080px; margin: 0 auto; padding: 26px 20px 80px; }
-  .login-box {
-    max-width: 380px; margin: 90px auto; background: var(--white); padding: 34px 30px;
-    border-radius: 20px; box-shadow: var(--shadow-lg); text-align:center;
-  }
-  .login-box img { height: 60px; margin: 0 auto 18px; }
-  .login-box input { width: 100%; padding: 13px 14px; border-radius: 10px; border: 1px solid var(--arena); margin-bottom: 12px; }
-  .panel { background: var(--white); border-radius: 18px; padding: 24px; box-shadow: var(--shadow); margin-bottom: 24px; }
-  .panel h2 { font-size: 1.15rem; margin-bottom: 16px; }
-  .field { margin-bottom: 14px; }
-  .field label { display:block; font-weight:600; font-size:.85rem; margin-bottom:6px; color:var(--ink); }
-  .field input, .field select, .field textarea {
-    width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--arena); background:#fff;
-  }
-  .field textarea { resize: vertical; min-height: 64px; }
-  .row-2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-  .row-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; }
-  .row-4 { display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:14px; }
-  @media (max-width:640px){ .row-2,.row-3,.row-4{ grid-template-columns:1fr; } }
-
-  /* ---- pestañas ---- */
-  .tab-bar {
-    position: sticky; top: 0; z-index: 40; background: #F1EEE7;
-    display:flex; gap:6px; overflow-x:auto; padding: 16px 20px 10px; max-width:1080px; margin:0 auto;
-  }
-  .tab-btn {
-    flex-shrink:0; padding:10px 18px; border-radius: 999px; border:1.5px solid transparent;
-    background: #fff; color: var(--ink); font-weight:700; font-size:.88rem; cursor:pointer;
-    box-shadow: var(--shadow);
-  }
-  .tab-btn.active { background: var(--navy); color:#fff; }
-  .tab-btn .badge-count { background: rgba(0,0,0,.12); border-radius:999px; padding:1px 7px; font-size:.72rem; margin-left:6px; }
-  .tab-btn.active .badge-count { background: rgba(255,255,255,.25); }
-  .tab-panel.hidden { display:none; }
-
-  /* ---- dashboard ---- */
-  .dash-grid { display:grid; grid-template-columns: repeat(4, 1fr); gap:14px; margin-bottom:22px; }
-  @media (max-width:900px){ .dash-grid{ grid-template-columns: repeat(2, 1fr); } }
-  @media (max-width:480px){ .dash-grid{ grid-template-columns: 1fr; } }
-  .dash-card { background:#fff; border-radius:16px; padding:18px 20px; box-shadow:var(--shadow); }
-  .dash-card .dc-label { font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:700; }
-  .dash-card .dc-value { font-size:1.7rem; font-weight:800; color:var(--navy); font-family:var(--font-display); margin-top:4px; }
-  .dash-card.warn .dc-value { color:#B8590A; }
-  .dash-card.danger .dc-value { color:#C0392B; }
-  .dash-card.good .dc-value { color:#1E9E6A; }
-  .alert-row { display:flex; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px solid #EFE9DF; font-size:.88rem; }
-  .alert-row:last-child { border-bottom:none; }
-  .alert-row .a-pill { font-weight:700; font-size:.75rem; padding:2px 9px; border-radius:999px; }
-  .a-pill.agotado { background:#F6C6C2; color:#8A2A22; }
-  .a-pill.bajo { background:#FBE0A6; color:#7A5200; }
-
-  /* ---- venta rápida ---- */
-  .venta-picker { display:grid; grid-template-columns: 2fr 1fr 1fr 90px 90px auto; gap:10px; align-items:end; }
-  @media (max-width:760px){ .venta-picker { grid-template-columns: 1fr 1fr; } }
-  .venta-picker .field { margin:0; }
-  .cart-table { width:100%; border-collapse:collapse; font-size:.9rem; margin-top:16px; }
-  .cart-table th { text-align:left; padding:8px 10px; color:var(--muted); font-size:.72rem; text-transform:uppercase; }
-  .cart-table td { padding:9px 10px; border-bottom:1px solid #EFE9DF; }
-  .cart-total { text-align:right; font-size:1.2rem; font-weight:800; color:var(--navy); margin-top:12px; }
-  .venta-row-recent { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid #EFE9DF; font-size:.88rem; }
-
-  /* ---- stock / movimientos ---- */
-  .mov-table { width:100%; border-collapse:collapse; font-size:.85rem; }
-  .mov-table th { text-align:left; padding:9px 10px; background:var(--color-gray-50); color:var(--muted); font-size:.7rem; text-transform:uppercase; }
-  .mov-table td { padding:8px 10px; border-bottom:1px solid var(--arena); }
-  .mov-tipo { font-weight:700; font-size:.72rem; padding:2px 8px; border-radius:999px; }
-  .mov-tipo.VENTA { background:#DCEAF5; color:#164A73; }
-  .mov-tipo.COMPRA { background:#DCF3E6; color:#155C3D; }
-  .mov-tipo.AJUSTE_POSITIVO { background:#EFE9DF; color:#5A5044; }
-  .mov-tipo.AJUSTE_NEGATIVO { background:#F6DAD4; color:#8A2A22; }
-  .mov-tipo.ANULACION_VENTA { background:#FADBD8; color:#922B21; }
-  .mov-tipo.CAMBIO_ENTRADA { background:#E8DAEF; color:#5B2C6F; }
-  .mov-tipo.CAMBIO_SALIDA { background:#D6EAF8; color:#1B4F72; }
-  .venta-row-recent { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 0; border-bottom:1px solid #EFE9DF; font-size:.88rem; }
-  .venta-row-recent.is-cancelled { background:#FAFAFA; padding:12px 10px; border-radius:10px; }
-
-  .product-row {
-    display:flex; align-items:center; gap:14px; padding: 12px 10px; border-bottom: 1px solid #EFE9DF;
-  }
-  .product-row img { width:52px; height:52px; object-fit:cover; border-radius:8px; background:var(--arena); }
-  .product-row .pname { font-weight:700; flex:1; }
-  .product-row .pmeta { color:var(--muted); font-size:.82rem; }
-  .tag-off { background:#eee; color:#888; font-size:.7rem; padding:2px 8px; border-radius:999px; margin-left:8px; }
-
-  .color-block { border: 1.5px dashed var(--arena); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
-  .color-head { display:flex; gap:10px; align-items:flex-end; margin-bottom:12px; }
-  .talle-row { display:flex; gap:10px; align-items:center; margin-bottom:8px; }
-  .talle-row input { padding: 8px 10px; }
-  .talle-row .t-talle { width: 90px; }
-  .talle-row .t-stock { width: 90px; }
-  .talle-row .t-precio { flex:1; }
-  .imgs-grid { display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 10px; }
-  .imgs-grid .img-item { position:relative; width:76px; height:76px; }
-  .imgs-grid img { width:100%; height:100%; object-fit:cover; border-radius:10px; }
-  .imgs-grid .rm { position:absolute; top:-6px; right:-6px; background:#c0392b; color:#fff; border:none; border-radius:50%; width:20px; height:20px; font-size:.7rem; cursor:pointer; }
-  .upload-box {
-    border: 2px dashed var(--arena); border-radius: 10px; padding: 18px; text-align:center; cursor:pointer;
-    color: var(--muted); font-size: .85rem; width: 100%;
-  }
-  .save-bar {
-    position: sticky; bottom: 0; background: var(--white); border-top:1px solid var(--arena);
-    padding: 14px 20px; display:flex; justify-content:flex-end; gap:10px; margin-top: 20px; border-radius: 0 0 18px 18px;
-  }
-  .hidden { display:none !important; }
-
-  .restock-table { width:100%; border-collapse: collapse; font-size:.88rem; margin-top:14px; }
-  .restock-table th { text-align:left; padding:10px 12px; background:var(--color-gray-50); color:var(--muted); font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; }
-  .restock-table td { padding:10px 12px; border-bottom:1px solid var(--arena); }
-  .restock-table tr.agotado td { background: #FDEDED; }
-  .restock-table tr.bajo td { background: #FFF6E5; }
-  .stock-pill { display:inline-block; padding:3px 10px; border-radius:999px; font-weight:700; font-size:.78rem; }
-  .stock-pill.agotado { background:#F6C6C2; color:#8A2A22; }
-  .stock-pill.bajo { background:#FBE0A6; color:#7A5200; }
-  .stock-pill.ok { background:#C9E9D8; color:#155C3D; }
-
-  .import-drop {
-    border: 2px dashed var(--arena); border-radius: 14px; padding: 28px; text-align:center;
-    color: var(--muted); font-size: .9rem; cursor:pointer; margin-bottom: 14px;
-  }
-  .import-drop:hover { border-color: var(--azul); }
-  .mapping-row { display:grid; grid-template-columns: 160px 1fr; gap: 10px; align-items:center; margin-bottom:10px; }
-  .import-preview-table { width:100%; border-collapse:collapse; font-size:.82rem; margin: 14px 0; }
-  .import-preview-table th, .import-preview-table td { padding:7px 10px; border-bottom:1px solid var(--arena); text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:160px; }
-  .import-preview-table th { background:var(--color-gray-50); font-size:.7rem; text-transform:uppercase; color:var(--muted); }
-</style>
+<link rel="icon" href="images/logo-stacked.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css?v=3">
+<link rel="stylesheet" href="css/admin.css?v=3">
 </head>
-<body>
+<body class="admin-body">
 
 <div id="login-view" class="admin-wrap">
   <div class="login-box">
     <img src="images/logo-stacked.png" alt="UniformAR">
     <h2 style="margin-bottom:16px;">Panel de administración</h2>
-    <input type="password" id="login-pass" placeholder="Contraseña">
-    <button class="btn btn-navy btn-block" id="login-btn">Ingresar</button>
+    <input type="password" id="login-pass" placeholder="Contraseña" autocomplete="current-password">
+    <button class="btn btn-navy btn-block" id="login-btn" type="button">Ingresar</button>
     <p id="login-error" style="color:#c0392b; font-size:.85rem; margin-top:12px;"></p>
   </div>
 </div>
 
 <div id="app-view" class="hidden">
-  <div class="admin-header">
+  <header class="admin-header">
     <div class="container">
-      <img src="images/logo.png" alt="UniformAR">
+      <div class="admin-brand">
+        <span class="admin-brand-mark"><img src="images/logo.png" alt="UniformAR"></span>
+        <div>
+          <span class="admin-brand-title">UniformAR</span>
+          <span class="admin-brand-sub">Gestión de ventas y stock</span>
+        </div>
+      </div>
       <div class="actions">
-        <a class="view-store" href="index.html" target="_blank">Ver tienda ↗</a>
-        <button class="btn btn-outline btn-sm" style="color:#fff;border-color:#4a6f97;" id="logout-btn">Salir</button>
+        <a class="view-store" href="index.html" target="_blank" rel="noopener">Ver tienda ↗</a>
+        <button class="btn btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,.35);" id="logout-btn" type="button">Salir</button>
       </div>
     </div>
-  </div>
+  </header>
 
-  <nav class="tab-bar" id="tab-bar">
-    <button class="tab-btn active" data-tab="dashboard">📊 Panel</button>
-    <button class="tab-btn" data-tab="ventas">💵 Ventas</button>
-    <button class="tab-btn" data-tab="compras">🛒 Compras</button>
-    <button class="tab-btn" data-tab="stock">📦 Stock</button>
-    <button class="tab-btn" data-tab="clientes">👥 Clientes</button>
-    <button class="tab-btn" data-tab="productos">🏷️ Productos<span class="badge-count" id="tab-count-productos"></span></button>
-    <button class="tab-btn" data-tab="reportes">📈 Reportes</button>
-    <button class="tab-btn" data-tab="tienda">🎨 Tienda</button>
+  <nav class="tab-bar" id="tab-bar" aria-label="Secciones de administración">
+    <div class="tab-bar-inner">
+      <button class="tab-btn active" data-tab="despacho" type="button">⚡ Despacho</button>
+      <button class="tab-btn" data-tab="dashboard" type="button">📊 Panel</button>
+      <button class="tab-btn" data-tab="stock" type="button">📦 Stock</button>
+      <button class="tab-btn" data-tab="ventas" type="button">💵 Ventas</button>
+      <button class="tab-btn" data-tab="productos" type="button">🏷️ Productos<span class="badge-count" id="tab-count-productos"></span></button>
+      <button class="tab-btn" data-tab="compras" type="button">🛒 Compras</button>
+      <button class="tab-btn" data-tab="clientes" type="button">👥 Clientes</button>
+      <button class="tab-btn" data-tab="reportes" type="button">📈 Reportes</button>
+      <button class="tab-btn" data-tab="tienda" type="button">🎨 Tienda</button>
+    </div>
   </nav>
 
   <div class="admin-wrap">
 
     <div id="media-migration-banner" class="panel hidden" style="border:1.5px solid var(--azul);background:#F2FAFE;"></div>
 
+    <!-- ============ DESPACHO RÁPIDO (PANTALLA PRINCIPAL) ============ -->
+    <section class="tab-panel" id="tab-despacho">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>📲 Links rápidos para WhatsApp</h2>
+          <span style="font-size:.8rem;color:var(--muted);">Tocá un talle para copiar el link filtrado con stock real</span>
+        </div>
+        <div id="qd-wa-links"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>⚡ Venta rápida <span id="qd-result-count" style="font-size:.82rem;font-weight:600;color:var(--muted);"></span></h2>
+          </div>
+          <button class="btn btn-outline btn-sm" id="qd-cambio-btn" type="button">🔄 Registrar cambio</button>
+        </div>
+
+        <div class="quick-toolbar">
+          <div class="quick-search-wrap">
+            <input type="search" id="qd-search" placeholder="Buscar modelo, color, tela o SKU…" autocomplete="off">
+            <button type="button" class="quick-search-clear hidden" id="qd-search-clear" aria-label="Limpiar búsqueda">✕</button>
+          </div>
+        </div>
+
+        <div class="pill-row scroll-x" id="qd-talle-pills"></div>
+        <div class="quick-grid" id="qd-grid"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Últimas ventas</h2>
+          <span id="qd-today-summary" style="font-size:.82rem;font-weight:700;color:var(--color-primary);"></span>
+        </div>
+        <div id="qd-recent-sales"></div>
+      </div>
+    </section>
+
     <!-- ============ DASHBOARD ============ -->
-    <section class="tab-panel" id="tab-dashboard">
+    <section class="tab-panel hidden" id="tab-dashboard">
       <div class="dash-grid" id="dash-cards"></div>
       <div class="panel">
         <h2>🔴 Alertas de stock</h2>
@@ -191,15 +110,80 @@
       </div>
     </section>
 
-    <!-- ============ VENTAS ============ -->
+    <!-- ============ STOCK VISUAL RÁPIDO ============ -->
+    <section class="tab-panel hidden" id="tab-stock">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>📦 Stock rápido <span id="stock-visual-count" style="font-size:.82rem;font-weight:600;color:var(--muted);"></span></h2>
+          <span style="font-size:.8rem;color:var(--muted);">Usá − / + o tocá el número para ajustar con motivo</span>
+        </div>
+        <div class="quick-toolbar">
+          <div class="quick-search-wrap">
+            <input type="search" id="stock-search" placeholder="Buscar modelo, color o tela…" autocomplete="off">
+          </div>
+          <div class="pill-row">
+            <button class="pill-btn active" data-stock-estado="todos" type="button">Todos</button>
+            <button class="pill-btn" data-stock-estado="constock" type="button">Con stock</button>
+            <button class="pill-btn" data-stock-estado="bajo" type="button">Stock bajo</button>
+            <button class="pill-btn" data-stock-estado="sinstock" type="button">Sin stock</button>
+          </div>
+        </div>
+        <div class="stock-card-list" id="stock-visual-list"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Reporte de reposición</h2>
+        <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
+          <label style="display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted);">
+            Considerar "stock bajo" cuando hay
+            <input type="number" id="restock-threshold" value="3" min="0" style="width:64px;padding:6px 8px;border-radius:8px;border:1.5px solid var(--arena);">
+            unidades o menos
+          </label>
+        </div>
+        <div id="restock-container"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Historial de movimientos</h2>
+          <div class="pill-row">
+            <button class="pill-btn active" data-mov-tipo="TODOS" type="button">Todos</button>
+            <button class="pill-btn" data-mov-tipo="VENTA" type="button">Ventas</button>
+            <button class="pill-btn" data-mov-tipo="ANULACION_VENTA" type="button">Anulaciones</button>
+            <button class="pill-btn" data-mov-tipo="CAMBIOS" type="button">Cambios</button>
+            <button class="pill-btn" data-mov-tipo="COMPRA" type="button">Compras</button>
+            <button class="pill-btn" data-mov-tipo="AJUSTES" type="button">Ajustes</button>
+          </div>
+        </div>
+        <div id="mov-container"></div>
+      </div>
+    </section>
+
+    <!-- ============ VENTAS (HISTORIAL COMPLETO + FORMULARIO CLÁSICO) ============ -->
     <section class="tab-panel hidden" id="tab-ventas">
       <div class="panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
-          <h2 style="margin:0;">Nueva venta</h2>
+        <div class="panel-head">
+          <h2>Historial de ventas</h2>
           <button class="btn btn-outline btn-sm" id="vp-cambio-suelto-btn" type="button">🔄 Registrar cambio de prenda</button>
         </div>
-        <p style="font-size:.85rem;color:var(--muted);margin-top:-4px;">Elegí producto, talle y cantidad. El stock se descuenta recién al confirmar la venta. Abajo podés anular o cambiar cualquier venta reciente en un clic.</p>
-        <div class="venta-picker" style="grid-template-columns: 2.5fr 1fr 90px 110px auto;">
+        <div class="quick-toolbar">
+          <div class="quick-search-wrap">
+            <input type="search" id="ventas-search" placeholder="Buscar por producto, cliente o medio de pago…" autocomplete="off">
+          </div>
+          <div class="pill-row">
+            <button class="pill-btn active" data-ventas-estado="todas" type="button">Todas</button>
+            <button class="pill-btn" data-ventas-estado="activas" type="button">Activas</button>
+            <button class="pill-btn" data-ventas-estado="cambios" type="button">Con cambio</button>
+            <button class="pill-btn" data-ventas-estado="anuladas" type="button">Anuladas</button>
+          </div>
+        </div>
+        <div id="ventas-recientes"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Carga manual de venta</h2>
+        <p style="font-size:.84rem;color:var(--muted);margin-top:-6px;">Para la diaria te conviene usar <strong>⚡ Despacho</strong> (2 toques con fotos). Este formulario queda disponible para cargas manuales con carrito clásico.</p>
+        <div class="venta-picker">
           <div class="field"><label>Producto</label><select id="vp-producto"></select></div>
           <div class="field"><label>Talle</label><select id="vp-talle"></select></div>
           <div class="field"><label>Cant.</label><input type="number" id="vp-cantidad" min="1" value="1"></div>
@@ -211,12 +195,12 @@
           <tbody id="cart-body"></tbody>
         </table>
         <div class="cart-total hidden" id="cart-total-wrap">Total: <span id="cart-total">$0</span></div>
-        <div class="row-3" style="margin-top:16px;">
+        <div class="row-3" style="margin-top:14px;">
           <div class="field"><label>Cliente (opcional)</label><input id="vp-cliente" list="clientes-list" placeholder="Nombre"><datalist id="clientes-list"></datalist></div>
           <div class="field"><label>Forma de pago</label>
             <select id="vp-formapago">
-              <option value="Efectivo">Efectivo</option>
               <option value="Transferencia">Transferencia</option>
+              <option value="Efectivo">Efectivo</option>
               <option value="Débito">Débito</option>
               <option value="Crédito">Crédito</option>
               <option value="Cuenta corriente">Cuenta corriente (fiado)</option>
@@ -225,126 +209,30 @@
           </div>
           <div class="field"><label>Notas</label><input id="vp-notas" placeholder="Opcional"></div>
         </div>
-        <label style="display:flex;gap:8px;align-items:center;font-size:.85rem;color:var(--muted);margin-bottom:10px;">
+        <label style="display:flex;gap:8px;align-items:center;font-size:.84rem;color:var(--muted);margin-bottom:10px;">
           <input type="checkbox" id="vp-fiado"> Marcar como fiado (se suma a la cuenta corriente del cliente — necesita nombre de cliente)
         </label>
-        <button class="btn btn-coral btn-block" id="vp-confirmar" disabled>Confirmar venta</button>
-      </div>
-      <div class="panel">
-        <h2>Ventas recientes</h2>
-        <div id="ventas-recientes"></div>
-      </div>
-    </section>
-
-    <!-- ============ COMPRAS ============ -->
-    <section class="tab-panel hidden" id="tab-compras">
-      <div class="dash-grid" id="compras-cards"></div>
-
-      <div class="panel">
-        <h2>Nueva compra</h2>
-        <p style="font-size:.85rem;color:var(--muted);margin-top:-8px;">Elegí el proveedor (o escribí uno nuevo), agregá los productos comprados con su costo unitario, y confirmá. El stock sube solo y queda actualizado el costo de cada producto.</p>
-        <div class="row-2">
-          <div class="field"><label>Proveedor</label><input id="co-proveedor" list="proveedores-list" placeholder="Nombre del proveedor"><datalist id="proveedores-list"></datalist></div>
-          <div class="field"><label>Fecha</label><input type="date" id="co-fecha"></div>
-        </div>
-        <div class="venta-picker" style="grid-template-columns: 2.5fr 1fr 90px 110px auto;">
-          <div class="field"><label>Producto</label><select id="co-producto"></select></div>
-          <div class="field"><label>Talle</label><input id="co-talle" list="co-talles-list" placeholder="Ej: M"><datalist id="co-talles-list"></datalist></div>
-          <div class="field"><label>Cant.</label><input type="number" id="co-cantidad" min="1" value="1"></div>
-          <div class="field"><label>Costo unit.</label><input type="number" id="co-costo" min="0"></div>
-          <button class="btn btn-navy btn-sm" id="co-add" type="button">+ Agregar</button>
-        </div>
-        <table class="cart-table" id="cocart-table" style="display:none;">
-          <thead><tr><th>Producto</th><th>Talle</th><th>Cant.</th><th>Costo unit.</th><th>Subtotal</th><th></th></tr></thead>
-          <tbody id="cocart-body"></tbody>
-        </table>
-        <div class="cart-total hidden" id="cocart-total-wrap">Total: <span id="cocart-total">$0</span></div>
-        <div class="field" style="margin-top:14px;"><label>Notas (opcional)</label><input id="co-notas" placeholder="Ej: número de remito"></div>
-        <button class="btn btn-coral btn-block" id="co-confirmar" disabled>Confirmar compra</button>
-      </div>
-
-      <div class="panel">
-        <h2>Proveedores</h2>
-        <div id="proveedores-list-panel"></div>
-        <button class="btn btn-outline btn-sm" id="prov-new-btn" style="margin-top:10px;">+ Nuevo proveedor</button>
-      </div>
-
-      <div class="panel">
-        <h2>Compras recientes</h2>
-        <div id="compras-recientes"></div>
-      </div>
-    </section>
-
-    <!-- ============ STOCK ============ -->
-    <section class="tab-panel hidden" id="tab-stock">
-      <div class="panel">
-        <h2>Ajustar stock</h2>
-        <p style="font-size:.85rem;color:var(--muted);margin-top:-8px;">Usalo para cargar una compra al proveedor, corregir un error o dar de baja una prenda dañada. Siempre queda registrado el motivo.</p>
-        <div class="venta-picker" style="grid-template-columns: 2.5fr 1fr 1fr 1fr auto;">
-          <div class="field"><label>Producto</label><select id="aj-producto"></select></div>
-          <div class="field"><label>Talle</label><select id="aj-talle"></select></div>
-          <div class="field"><label>Stock actual</label><input id="aj-actual" disabled></div>
-          <div class="field"><label>Stock nuevo</label><input type="number" id="aj-nuevo" min="0"></div>
-          <button class="btn btn-navy btn-sm" id="aj-confirmar" type="button">Guardar</button>
-        </div>
-        <div class="field" style="margin-top:10px;"><label>Motivo</label><input id="aj-motivo" placeholder="Ej: Compra a proveedor, prenda dañada, corrección..."></div>
-      </div>
-
-      <div class="panel">
-        <h2>Reporte de reposición</h2>
-        <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
-          <label style="display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted);">
-            Considerar "stock bajo" cuando hay
-            <input type="number" id="restock-threshold" value="3" min="0" style="width:60px;padding:6px 8px;border-radius:8px;border:1px solid var(--arena);">
-            unidades o menos
-          </label>
-        </div>
-        <div id="restock-container"></div>
-      </div>
-
-      <div class="panel">
-        <h2>Historial de movimientos</h2>
-        <div id="mov-container"></div>
-      </div>
-    </section>
-
-    <!-- ============ CLIENTES ============ -->
-    <section class="tab-panel hidden" id="tab-clientes">
-      <div class="dash-grid" id="clientes-cards"></div>
-      <div class="panel">
-        <h2>Clientes</h2>
-        <p style="font-size:.85rem;color:var(--muted);margin-top:-8px;">No hace falta registrar un cliente para cada venta — se crean solos cuando marcás una venta como "fiado". Acá podés editar sus datos, ver su cuenta corriente y registrar pagos.</p>
-        <div id="clientes-list-panel"></div>
-        <button class="btn btn-outline btn-sm" id="cli-new-btn" style="margin-top:10px;">+ Nuevo cliente</button>
+        <button class="btn btn-coral btn-block" id="vp-confirmar" type="button" disabled>Confirmar venta</button>
       </div>
     </section>
 
     <!-- ============ PRODUCTOS ============ -->
     <section class="tab-panel hidden" id="tab-productos">
       <div class="panel">
-        <h2>Categorías</h2>
-        <p style="font-size:.85rem;color:var(--muted);margin-top:-8px;">Administrá las categorías que se muestran como filtro en la tienda. El orden de la lista es el orden en que aparecen.</p>
-        <div id="categorias-list-panel"></div>
-        <button class="btn btn-outline btn-sm" id="cat-new-btn" style="margin-top:10px;">+ Nueva categoría</button>
-      </div>
-
-      <div class="panel">
-        <h2>Importar productos (CSV)</h2>
-        <p style="font-size:.85rem;color:var(--muted);margin-top:-8px;">
-          Subí un CSV exportado de EmprendeTienda (o cualquier planilla) con una fila
-          por variante (nombre, color, talle, stock, precio). Vas a poder indicar qué
-          columna es cada dato antes de importar — no hace falta que los nombres coincidan.
-        </p>
-        <label class="import-drop" id="import-drop">
-          📄 Tocá para elegir un archivo .csv
-          <input type="file" id="import-file" accept=".csv,text/csv" style="display:none;">
-        </label>
-        <div id="import-mapping" class="hidden"></div>
+        <div class="panel-head">
+          <h2>Productos <span id="count-tag" style="color:var(--muted);font-weight:500;font-size:.85rem;"></span></h2>
+          <button class="btn btn-coral btn-sm" id="new-product-btn" type="button">+ Nuevo producto</button>
+        </div>
+        <p style="font-size:.82rem;color:var(--muted);margin:0 0 12px;">Cada ficha guarda una combinación Modelo + Color con sus talles directos. Usá las flechas para reordenar.</p>
+        <div class="field">
+          <input type="search" id="prod-search" placeholder="Buscar por nombre, color, tela o SKU…">
+        </div>
+        <div id="product-list"></div>
       </div>
 
       <div class="panel">
         <h2>Actualización masiva de precios</h2>
-        <p style="font-size:.85rem;color:var(--muted);margin-top:-8px;">Subí o bajá precios por porcentaje o monto fijo en todo el catálogo, o filtrando por categoría o tela. Siempre podés ver la vista previa antes de aplicar.</p>
+        <p style="font-size:.84rem;color:var(--muted);margin-top:-6px;">Subí o bajá precios por porcentaje o monto fijo en todo el catálogo, o filtrando por categoría o tela. Siempre podés ver la vista previa antes de aplicar.</p>
         <div class="row-4">
           <div class="field"><label>Modo</label>
             <select id="bp-modo">
@@ -365,7 +253,7 @@
         </div>
         <div class="row-2" style="align-items:center;">
           <div class="field"><label>Tela</label><select id="bp-tela"><option value="">Todas</option></select></div>
-          <label style="display:flex;gap:8px;align-items:center;font-size:.85rem;color:var(--muted);">
+          <label style="display:flex;gap:8px;align-items:center;font-size:.84rem;color:var(--muted);">
             <input type="checkbox" id="bp-oferta" checked> Si baja el precio, guardar el precio anterior (muestra etiqueta Oferta)
           </label>
         </div>
@@ -377,15 +265,72 @@
       </div>
 
       <div class="panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-          <h2 style="margin:0;">Productos <span id="count-tag" style="color:var(--muted);font-weight:500;font-size:.85rem;"></span></h2>
-          <button class="btn btn-coral btn-sm" id="new-product-btn" type="button">+ Nuevo producto</button>
+        <h2>Categorías</h2>
+        <p style="font-size:.84rem;color:var(--muted);margin-top:-6px;">Administrá las categorías que se muestran como filtro en la tienda. El orden de la lista es el orden en que aparecen.</p>
+        <div id="categorias-list-panel"></div>
+        <button class="btn btn-outline btn-sm" id="cat-new-btn" type="button" style="margin-top:10px;">+ Nueva categoría</button>
+      </div>
+
+      <div class="panel">
+        <h2>Importar productos (CSV)</h2>
+        <p style="font-size:.84rem;color:var(--muted);margin-top:-6px;">
+          Subí un CSV exportado de EmprendeTienda (o cualquier planilla) con una fila por variante (nombre, color, talle, stock, precio).
+        </p>
+        <label class="import-drop" id="import-drop">
+          📄 Tocá para elegir un archivo .csv
+          <input type="file" id="import-file" accept=".csv,text/csv" style="display:none;">
+        </label>
+        <div id="import-mapping" class="hidden"></div>
+      </div>
+    </section>
+
+    <!-- ============ COMPRAS ============ -->
+    <section class="tab-panel hidden" id="tab-compras">
+      <div class="dash-grid" id="compras-cards"></div>
+
+      <div class="panel">
+        <h2>Nueva compra</h2>
+        <p style="font-size:.84rem;color:var(--muted);margin-top:-6px;">Elegí el proveedor (o escribí uno nuevo), agregá los productos comprados con su costo unitario, y confirmá. El stock sube solo y queda actualizado el costo de cada producto.</p>
+        <div class="row-2">
+          <div class="field"><label>Proveedor</label><input id="co-proveedor" list="proveedores-list" placeholder="Nombre del proveedor"><datalist id="proveedores-list"></datalist></div>
+          <div class="field"><label>Fecha</label><input type="date" id="co-fecha"></div>
         </div>
-        <p style="font-size:.82rem;color:var(--muted);margin:0 0 12px;">Cada ficha guarda una combinación Modelo + Color con sus talles directos. Usá las flechas para reordenar.</p>
-        <div class="field">
-          <input type="search" id="prod-search" placeholder="Buscar por nombre, color, tela o SKU…">
+        <div class="venta-picker">
+          <div class="field"><label>Producto</label><select id="co-producto"></select></div>
+          <div class="field"><label>Talle</label><input id="co-talle" list="co-talles-list" placeholder="Ej: M"><datalist id="co-talles-list"></datalist></div>
+          <div class="field"><label>Cant.</label><input type="number" id="co-cantidad" min="1" value="1"></div>
+          <div class="field"><label>Costo unit.</label><input type="number" id="co-costo" min="0"></div>
+          <button class="btn btn-navy btn-sm" id="co-add" type="button">+ Agregar</button>
         </div>
-        <div id="product-list"></div>
+        <table class="cart-table" id="cocart-table" style="display:none;">
+          <thead><tr><th>Producto</th><th>Talle</th><th>Cant.</th><th>Costo unit.</th><th>Subtotal</th><th></th></tr></thead>
+          <tbody id="cocart-body"></tbody>
+        </table>
+        <div class="cart-total hidden" id="cocart-total-wrap">Total: <span id="cocart-total">$0</span></div>
+        <div class="field" style="margin-top:14px;"><label>Notas (opcional)</label><input id="co-notas" placeholder="Ej: número de remito"></div>
+        <button class="btn btn-coral btn-block" id="co-confirmar" type="button" disabled>Confirmar compra</button>
+      </div>
+
+      <div class="panel">
+        <h2>Proveedores</h2>
+        <div id="proveedores-list-panel"></div>
+        <button class="btn btn-outline btn-sm" id="prov-new-btn" type="button" style="margin-top:10px;">+ Nuevo proveedor</button>
+      </div>
+
+      <div class="panel">
+        <h2>Compras recientes</h2>
+        <div id="compras-recientes"></div>
+      </div>
+    </section>
+
+    <!-- ============ CLIENTES ============ -->
+    <section class="tab-panel hidden" id="tab-clientes">
+      <div class="dash-grid" id="clientes-cards"></div>
+      <div class="panel">
+        <h2>Clientes</h2>
+        <p style="font-size:.84rem;color:var(--muted);margin-top:-6px;">Se crean solos cuando marcás una venta como "fiado". Acá podés editar sus datos, ver su cuenta corriente y registrar pagos.</p>
+        <div id="clientes-list-panel"></div>
+        <button class="btn btn-outline btn-sm" id="cli-new-btn" type="button" style="margin-top:10px;">+ Nuevo cliente</button>
       </div>
     </section>
 
@@ -396,12 +341,12 @@
         <div class="row-3" style="align-items:end;">
           <div class="field"><label>Desde</label><input type="date" id="rep-desde"></div>
           <div class="field"><label>Hasta</label><input type="date" id="rep-hasta"></div>
-          <button class="btn btn-navy btn-sm" id="rep-aplicar">Aplicar filtro</button>
+          <button class="btn btn-navy btn-sm" id="rep-aplicar" type="button">Aplicar filtro</button>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <button class="btn btn-outline btn-sm" data-rango="hoy">Hoy</button>
-          <button class="btn btn-outline btn-sm" data-rango="mes">Este mes</button>
-          <button class="btn btn-outline btn-sm" data-rango="todo">Todo</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+          <button class="btn btn-outline btn-sm" data-rango="hoy" type="button">Hoy</button>
+          <button class="btn btn-outline btn-sm" data-rango="mes" type="button">Este mes</button>
+          <button class="btn btn-outline btn-sm" data-rango="todo" type="button">Todo</button>
         </div>
         <div class="dash-grid" id="rep-cards"></div>
       </div>
@@ -424,11 +369,11 @@
       </div>
       <div class="panel">
         <h2>Exportar</h2>
-        <p style="font-size:.85rem;color:var(--muted);margin-top:-8px;">Descarga un CSV con el detalle del período filtrado arriba, para abrir en Excel o Google Sheets.</p>
+        <p style="font-size:.84rem;color:var(--muted);margin-top:-6px;">Descarga un CSV con el detalle del período filtrado arriba, para abrir en Excel o Google Sheets.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button class="btn btn-outline btn-sm" id="rep-export-ventas">⬇ Exportar ventas (CSV)</button>
-          <button class="btn btn-outline btn-sm" id="rep-export-compras">⬇ Exportar compras (CSV)</button>
-          <button class="btn btn-outline btn-sm" id="rep-export-movimientos">⬇ Exportar movimientos (CSV)</button>
+          <button class="btn btn-outline btn-sm" id="rep-export-ventas" type="button">⬇ Exportar ventas (CSV)</button>
+          <button class="btn btn-outline btn-sm" id="rep-export-compras" type="button">⬇ Exportar compras (CSV)</button>
+          <button class="btn btn-outline btn-sm" id="rep-export-movimientos" type="button">⬇ Exportar movimientos (CSV)</button>
         </div>
       </div>
     </section>
@@ -439,19 +384,19 @@
         <h2>Apariencia de la tienda</h2>
         <div class="field">
           <label>Logo</label>
-          <div style="display:flex; align-items:center; gap:16px;">
-            <div id="logo-preview" style="width:70px;height:70px;border-radius:12px;background:var(--arena);display:flex;align-items:center;justify-content:center;overflow:hidden;">
+          <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+            <div id="logo-preview" style="width:70px;height:70px;border-radius:12px;background:var(--color-gray-100);display:flex;align-items:center;justify-content:center;overflow:hidden;">
               <img id="logo-preview-img" src="images/logo.png" style="max-width:100%;max-height:100%;object-fit:contain;">
             </div>
             <label class="btn btn-outline btn-sm" style="cursor:pointer;">Cambiar logo<input type="file" id="cfg-logo-input" accept="image/*" style="display:none;"></label>
-            <button class="btn btn-danger btn-sm" id="cfg-logo-reset">Usar el logo original</button>
+            <button class="btn btn-danger btn-sm" id="cfg-logo-reset" type="button">Usar el logo original</button>
           </div>
           <p style="font-size:.78rem;color:var(--muted);margin-top:6px;">Se recomienda un PNG con fondo transparente.</p>
         </div>
         <div class="field">
           <label>Favicon (el iconito de la pestaña del navegador)</label>
           <div style="display:flex; align-items:center; gap:16px;">
-            <div id="favicon-preview" style="width:40px;height:40px;border-radius:8px;background:var(--arena);display:flex;align-items:center;justify-content:center;overflow:hidden;">
+            <div id="favicon-preview" style="width:40px;height:40px;border-radius:8px;background:var(--color-gray-100);display:flex;align-items:center;justify-content:center;overflow:hidden;">
               <img id="favicon-preview-img" src="images/logo-stacked.png" style="max-width:100%;max-height:100%;object-fit:contain;">
             </div>
             <label class="btn btn-outline btn-sm" style="cursor:pointer;">Cambiar favicon<input type="file" id="cfg-favicon-input" accept="image/*" style="display:none;"></label>
@@ -459,13 +404,13 @@
         </div>
         <div class="field">
           <label>Banner de portada (opcional)</label>
-          <div id="banner-preview" style="width:100%;max-width:340px;height:100px;border-radius:12px;background:var(--arena);display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:8px;">
+          <div id="banner-preview" style="width:100%;max-width:340px;height:100px;border-radius:12px;background:var(--color-gray-100);display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:8px;">
             <img id="banner-preview-img" style="max-width:100%;max-height:100%;object-fit:cover;display:none;">
             <span id="banner-preview-empty" style="color:var(--muted);font-size:.8rem;">Sin banner — se ve el fondo de color</span>
           </div>
           <div style="display:flex;gap:10px;">
             <label class="btn btn-outline btn-sm" style="cursor:pointer;">Subir banner<input type="file" id="cfg-banner-input" accept="image/*" style="display:none;"></label>
-            <button class="btn btn-danger btn-sm" id="cfg-banner-reset">Quitar banner</button>
+            <button class="btn btn-danger btn-sm" id="cfg-banner-reset" type="button">Quitar banner</button>
           </div>
         </div>
         <div class="row-2">
@@ -479,7 +424,7 @@
         <div class="field">
           <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="cfg-mostrarprecios"> Mostrar precios en la tienda (si lo destildás, se muestra "Consultar precio")</label>
         </div>
-        <button class="btn btn-navy btn-sm" id="save-apariencia-btn">Guardar apariencia</button>
+        <button class="btn btn-navy btn-sm" id="save-apariencia-btn" type="button">Guardar apariencia</button>
       </div>
 
       <div class="panel">
@@ -498,16 +443,17 @@
           <div class="field"><label>Métodos de pago</label><input id="cfg-metodospago" placeholder="Ej: Efectivo, transferencia, débito y crédito"></div>
         </div>
         <div class="field"><label>Mensaje de envíos (pie de página)</label><input id="cfg-envios"></div>
-        <button class="btn btn-navy btn-sm" id="save-config-btn">Guardar datos de contacto</button>
+        <button class="btn btn-navy btn-sm" id="save-config-btn" type="button">Guardar datos de contacto</button>
       </div>
     </section>
 
   </div>
 </div>
 
+<div id="qd-dock" class="quick-dock hidden"></div>
 <div id="modal-root"></div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="js/admin/main.js"></script>
+<script type="module" src="js/admin/main.js?v=3"></script>
 </body>
 </html>

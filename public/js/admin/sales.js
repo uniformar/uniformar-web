@@ -1,10 +1,16 @@
-import { fmt, escHtml, escAttr, formatDateTime } from "../shared/format.js";
+import { fmt, escHtml, escAttr, norm, formatDateTime } from "../shared/format.js";
 import { $, $$, toast } from "../shared/ui.js";
 import { getProductTalles, totalStock } from "../shared/stock.js";
 import { state, callAdminApi, notifyRefresh } from "./state.js";
 
+const salesFilter = {
+  q: "",
+  estado: "todas" // todas | activas | anuladas | cambios
+};
+
 export function populateVentaPicker() {
   const sel = $("#vp-producto");
+  if (!sel) return;
   const disponibles = state.products.filter((p) => p.activo !== false && totalStock(p) > 0);
   sel.innerHTML =
     `<option value="">Elegí un producto con stock…</option>` +
@@ -40,13 +46,30 @@ export function renderCart() {
 
 export function renderVentasRecientes() {
   const cont = $("#ventas-recientes");
-  const recientes = [...state.ventas].sort((a, b) => new Date(b.fecha) - new Date(a.fecha)).slice(0, 25);
-  if (!recientes.length) {
-    cont.innerHTML = `<p style="color:var(--muted);">Todavía no cargaste ninguna venta.</p>`;
+  if (!cont) return;
+
+  const q = norm(salesFilter.q.trim());
+  const filtradas = [...state.ventas]
+    .filter((v) => {
+      if (salesFilter.estado === "activas" && v.anulada) return false;
+      if (salesFilter.estado === "anuladas" && !v.anulada) return false;
+      if (salesFilter.estado === "cambios" && !(v.cambios && v.cambios.length)) return false;
+      if (q) {
+        const itemsStr = (v.items || []).map((i) => `${i.productoNombre} ${i.talle}`).join(" ");
+        const hay = norm(`${itemsStr} ${v.cliente || ""} ${v.formaPago || ""} ${v.notas || ""}`);
+        if (!q.split(/\s+/).every((w) => hay.includes(w))) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => new Date(b.fecha) - new Date(a.fecha))
+    .slice(0, 60);
+
+  if (!filtradas.length) {
+    cont.innerHTML = `<p style="color:var(--muted);">No hay ventas para mostrar con ese filtro.</p>`;
     return;
   }
 
-  cont.innerHTML = recientes
+  cont.innerHTML = filtradas
     .map((v) => {
       const itemsTxt = (v.items || [])
         .map((i) => `${escHtml(i.productoNombre)} (${escHtml(i.talle)}) x${i.cantidad}`)
@@ -55,7 +78,8 @@ export function renderVentasRecientes() {
         formatDateTime(v.fecha),
         v.formaPago || "",
         v.cliente || "",
-        v.esFiado ? "Fiado" : ""
+        v.esFiado ? "Fiado" : "",
+        v.notas || ""
       ].filter(Boolean).join(" · ");
 
       const cambiosHtml = (v.cambios || []).length
@@ -106,7 +130,7 @@ export function renderVentasRecientes() {
 }
 
 /* ---------------- MODAL: ANULAR VENTA ---------------- */
-function openCancelSaleModal(venta) {
+export function openCancelSaleModal(venta) {
   const root = $("#modal-root");
   const itemsList = (venta.items || [])
     .map((i) => `<li><strong>${escHtml(i.productoNombre)}</strong> — Talle ${escHtml(i.talle)} (+${i.cantidad} al stock)</li>`)
@@ -328,7 +352,6 @@ export function openExchangeModal(venta = null) {
   $("#chg-cant").addEventListener("input", updateDiffBox);
 
   if (esVinculado) {
-    // Preseleccionar el mismo producto para facilitar el caso más frecuente: cambio de talle
     const syncSaleItem = () => {
       const dev = getDevueltoInfo();
       $("#chg-cant").max = String(dev.maxCant);
@@ -499,7 +522,20 @@ export function initSalesEvents() {
   });
 
   const standaloneChgBtn = $("#vp-cambio-suelto-btn");
-  if (standaloneChgBtn) {
-    standaloneChgBtn.addEventListener("click", () => openExchangeModal(null));
+  if (standaloneChgBtn) standaloneChgBtn.addEventListener("click", () => openExchangeModal(null));
+
+  const searchSales = $("#ventas-search");
+  if (searchSales) {
+    searchSales.addEventListener("input", () => {
+      salesFilter.q = searchSales.value;
+      renderVentasRecientes();
+    });
   }
+  $$("[data-ventas-estado]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      salesFilter.estado = btn.getAttribute("data-ventas-estado");
+      $$("[data-ventas-estado]").forEach((b) => b.classList.toggle("active", b === btn));
+      renderVentasRecientes();
+    })
+  );
 }

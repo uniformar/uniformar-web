@@ -1,18 +1,29 @@
-import { fmt, escHtml, escAttr, waLink } from "../shared/format.js";
+import { fmt, escHtml, escAttr, waLink, sanitizeRichDescription } from "../shared/format.js";
 import { $, $$ } from "../shared/ui.js";
 import { getProductTalles, priceRange, getSiblingColors } from "../shared/stock.js";
 import { addToCart } from "./cart.js";
 
+function syncProductUrl(productId) {
+  const url = new URL(location.href);
+  if (productId) url.searchParams.set("p", productId);
+  else url.searchParams.delete("p");
+  history.replaceState(null, "", url.pathname + (url.search || "") + url.hash);
+}
+
 export function closeProductModal(state) {
   const root = $("#modal-root");
   if (root) root.innerHTML = "";
-  state.selected = null;
+  if (state.selected) {
+    state.selected = null;
+    syncProductUrl(null);
+  }
 }
 
 export function openProductModal(state, id, preselectedTalle = "") {
   const p = state.products.find((x) => x.id === id);
   if (!p) return;
   state.selected = p;
+  syncProductUrl(p.id);
 
   const talles = getProductTalles(p);
   const disponibles = talles.filter((t) => Number(t.stock) > 0);
@@ -22,7 +33,6 @@ export function openProductModal(state, id, preselectedTalle = "") {
     const match = disponibles.find((t) => String(t.talle).toUpperCase() === String(preselectedTalle).toUpperCase());
     if (match) state.selTalle = match.talle;
   }
-  // Si solo queda 1 talle disponible, preseleccionarlo automáticamente para ahorrar un clic
   if (!state.selTalle && disponibles.length === 1) {
     state.selTalle = disponibles[0].talle;
   }
@@ -83,6 +93,8 @@ export function renderProductModal(state) {
         </div>`
       : (p.tela ? `<div style="font-size:.88rem;color:var(--muted);">Tela: <strong style="color:var(--ink);">${escHtml(p.tela)}</strong></div>` : ""));
 
+  const descHtml = sanitizeRichDescription(p.descripcion);
+
   const c = state.config || {};
   const waText = `Hola! Me interesa el ${p.nombre}${state.selTalle ? " talle " + state.selTalle : ""}. ¿Está disponible?`;
   const waHref = waLink(c.whatsapp, waText);
@@ -96,24 +108,30 @@ export function renderProductModal(state) {
         <div class="main-img">${mainImg ? `<img id="main-img" src="${escAttr(mainImg)}" alt="${escAttr(p.nombre)}">` : '<span class="noimg">Sin foto todavía</span>'}</div>
         ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((im, i) => `<img src="${escAttr(im)}" class="${i === 0 ? "active" : ""}" data-img="${escAttr(im)}" loading="lazy" alt="">`).join("")}</div>` : ""}
       </div>
-      <div class="modal-body">
-        <span class="cat">${escHtml(p.categoria || "")}</span>
-        <h2>${escHtml(p.nombre)}</h2>
-        <span class="price">${escHtml(priceShown)}${precioAntHtml}</span>
-        ${p.descripcion ? `<p class="desc">${escHtml(p.descripcion)}</p>` : ""}
+      <div class="modal-body" style="padding:26px 26px 24px;gap:14px;">
+        <div>
+          <span class="cat">${escHtml(p.categoria || "")}${p.tela ? " · " + escHtml(p.tela) : ""}</span>
+          <h2 style="margin-top:2px;">${escHtml(p.nombre)}</h2>
+          <span class="price" style="display:inline-block;margin-top:4px;">${escHtml(priceShown)}${precioAntHtml}</span>
+        </div>
+
         ${siblingsHtml}
+
         <div class="option-group">
           <label class="title">Talle</label>
           <div class="talle-options">${talleOpts || '<span class="stock-msg">Sin talles cargados</span>'}</div>
           ${stockMsg}
         </div>
+
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button class="btn btn-outline" id="add-to-cart-btn" type="button" ${waDisabled ? 'disabled style="opacity:.5;cursor:not-allowed;"' : ""}>🛒 Agregar al carrito</button>
-          <a class="btn btn-primary" href="${waDisabled ? "#" : escAttr(waHref)}" target="_blank" rel="noopener"
-             ${waDisabled ? 'onclick="return false;" style="opacity:.5;cursor:not-allowed;"' : ""}>
+          <a class="btn btn-primary" style="flex:1 1 200px;${waDisabled ? "opacity:.5;cursor:not-allowed;" : ""}" href="${waDisabled ? "#" : escAttr(waHref)}" target="_blank" rel="noopener"
+             ${waDisabled ? 'onclick="return false;"' : ""}>
             💬 Consultar por WhatsApp
           </a>
+          <button class="btn btn-outline" id="add-to-cart-btn" type="button" style="flex:1 1 170px;${waDisabled ? "opacity:.5;cursor:not-allowed;" : ""}" ${waDisabled ? "disabled" : ""}>🛒 Agregar al carrito</button>
         </div>
+
+        ${descHtml ? `<div class="desc desc-rich">${descHtml}</div>` : ""}
       </div>
     </div>
   </div>`;

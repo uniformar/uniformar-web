@@ -359,3 +359,10 @@ button, input, select, textarea { font-family: inherit; font-size: 1rem; }
   .container { padding: 0 16px; }
   .hero { padding: var(--space-7) 0 var(--space-6); }
 }
+
+/* Descripciones con HTML sanitizado */
+.desc-rich { font-size: .92rem; color: var(--color-gray-600); line-height: 1.55; border-top: 1px solid var(--color-gray-100); padding-top: 12px; }
+.desc-rich p { margin: 0 0 8px; }
+.desc-rich p:last-child { margin-bottom: 0; }
+.desc-rich strong, .desc-rich b { color: var(--color-gray-900); font-weight: 600; }
+.desc-rich ul, .desc-rich ol { margin: 4px 0 8px 18px; padding: 0; }
