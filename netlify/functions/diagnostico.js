@@ -1,14 +1,14 @@
-const { uniformarStore, cargarBase } = require("./_store.js");
+const { uniformarStore, mediaStore, cargarBase, getMediaStats } = require("./_store.js");
 
-// Visitá /api/diagnostico en el navegador para chequear si el guardado de
-// datos (Netlify Blobs) está andando bien, y qué hay guardado realmente en
-// el servidor ahora mismo. No expone información sensible.
+// Visitá /api/diagnostico en el navegador para chequear si Netlify Blobs
+// (datos y medios) está andando bien. No expone información sensible.
 exports.handler = async function () {
   const resultado = {
     fecha: new Date().toISOString(),
     variableAdminPassword: !!process.env.ADMIN_PASSWORD,
     variablesBlobsManuales: !!(process.env.BLOBS_SITE_ID && process.env.BLOBS_TOKEN),
     escrituraLectura: null,
+    mediaStoreOk: null,
     error: null,
     datosGuardadosAhora: null
   };
@@ -19,18 +19,24 @@ exports.handler = async function () {
     const leido = await store.get("diagnostico");
     resultado.escrituraLectura = leido === marca ? "FUNCIONA CORRECTAMENTE ✓" : "Escribió pero leyó distinto: " + leido;
 
+    const mStore = mediaStore();
+    await mStore.set("diagnostico", marca);
+    const leidoMedia = await mStore.get("diagnostico");
+    resultado.mediaStoreOk = leidoMedia === marca ? "FUNCIONA CORRECTAMENTE ✓" : "Falló lectura en media store";
+
     const { config, productos, movimientos, ventas, compras, proveedores, clientes, categorias } = await cargarBase(store);
+    const mediaStats = getMediaStats(config, productos);
+
     resultado.datosGuardadosAhora = {
       nombreTienda: config.nombreTienda,
-      heroTitulo: config.heroTitulo,
       cantidadProductos: productos.length,
-      nombresProductos: productos.map((p) => p.nombre),
       cantidadMovimientos: movimientos.length,
       cantidadVentas: ventas.length,
       cantidadCompras: compras.length,
       cantidadProveedores: proveedores.length,
       cantidadClientes: clientes.length,
-      cantidadCategorias: categorias.length
+      cantidadCategorias: categorias.length,
+      mediaStats
     };
   } catch (err) {
     resultado.escrituraLectura = "FALLÓ ✗";

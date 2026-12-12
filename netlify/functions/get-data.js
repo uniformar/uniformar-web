@@ -1,40 +1,32 @@
-const { uniformarStore, cargarBase } = require("./_store.js");
+const {
+  uniformarStore,
+  cargarCatalogoPublico,
+  sanitizePublicConfig,
+  sanitizePublicProduct
+} = require("./_store.js");
+const { json, err, requireMethod } = require("./_http.js");
 
+// Endpoint PÚBLICO para la tienda.
+// Devuelve únicamente configuración pública, categorías activas y productos
+// activos SIN costos ni datos privados del negocio (ventas, clientes, etc.).
 exports.handler = async function (event) {
-  if (event.httpMethod !== "GET") {
-    return { statusCode: 405, body: "Method not allowed" };
-  }
+  const badMethod = requireMethod(event, "GET");
+  if (badMethod) return badMethod;
+
   try {
     const store = uniformarStore();
-    const { config, productos, movimientos, ventas, compras, proveedores, clientes, categorias } = await cargarBase(store);
-    const payload = {
-      config,
-      products: productos, // se mantiene el nombre "products" para no romper la tienda pública
-      movimientos,
-      ventas,
-      compras,
-      proveedores,
-      clientes,
-      categorias
-    };
-    return {
-      statusCode: 200,
-      headers: {
-        "Content-Type": "application/json",
-        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
-        "Pragma": "no-cache",
-        "Expires": "0"
-      },
-      body: JSON.stringify(payload)
-    };
-  } catch (err) {
-    return {
-      statusCode: 500,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        error: "No se pudo leer el catálogo",
-        detail: String((err && err.message) || err)
-      })
-    };
+    const { config, productos, categorias } = await cargarCatalogoPublico(store);
+    const publicProducts = productos
+      .filter((p) => p.activo !== false)
+      .map(sanitizePublicProduct);
+    const publicCategorias = (categorias || []).filter((c) => c && c.activo !== false);
+
+    return json(200, {
+      config: sanitizePublicConfig(config),
+      products: publicProducts,
+      categorias: publicCategorias
+    });
+  } catch (e) {
+    return err(500, "No se pudo leer el catálogo", e && e.message);
   }
 };

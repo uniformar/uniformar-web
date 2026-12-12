@@ -9,6 +9,31 @@
   status = 200
 
 [[redirects]]
+  from = "/api/catalog"
+  to = "/.netlify/functions/get-data"
+  status = 200
+
+[[redirects]]
+  from = "/api/admin-data"
+  to = "/.netlify/functions/get-admin-data"
+  status = 200
+
+[[redirects]]
+  from = "/api/img"
+  to = "/.netlify/functions/get-image"
+  status = 200
+
+[[redirects]]
+  from = "/api/upload-image"
+  to = "/.netlify/functions/upload-image"
+  status = 200
+
+[[redirects]]
+  from = "/api/migrate-images"
+  to = "/.netlify/functions/migrate-images"
+  status = 200
+
+[[redirects]]
   from = "/api/save-data"
   to = "/.netlify/functions/save-data"
   status = 200
@@ -62,6 +87,7 @@
   for = "/*"
   [headers.values]
     X-Frame-Options = "SAMEORIGIN"
+    X-Content-Type-Options = "nosniff"
 
 [functions]
   node_bundler = "esbuild"

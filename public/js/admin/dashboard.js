@@ -1,0 +1,88 @@
+import { fmt, escHtml, esDelMesActual, formatDateTime } from "../shared/format.js";
+import { $ } from "../shared/ui.js";
+import { state } from "./state.js";
+
+export function movRowHtml(m) {
+  const fecha = formatDateTime(m.fecha);
+  const signo = m.cantidad > 0 ? "+" : "";
+  return `<div class="alert-row">
+    <span><span class="mov-tipo ${escHtml(m.tipo)}">${escHtml((m.tipo || "").replace("_", " "))}</span> ${escHtml(m.productoNombre)} — ${escHtml(m.color)} — talle ${escHtml(m.talle)}</span>
+    <span>${signo}${m.cantidad} · ${escHtml(fecha)}</span>
+  </div>`;
+}
+
+export function renderDashboard() {
+  const umbral = Number(state.config.stockBajoUmbral) || 3;
+  const ventasMes = state.ventas.filter((v) => esDelMesActual(v.fecha));
+  const totalVentasMes = ventasMes.reduce((s, v) => s + (v.total || 0), 0);
+  const gananciaMes = ventasMes.reduce((s, v) => s + (v.ganancia || 0), 0);
+  const productosVendidosMes = ventasMes.reduce(
+    (s, v) => s + (v.items || []).reduce((s2, it) => s2 + (it.cantidad || 0), 0),
+    0
+  );
+  const comprasDelMes = state.compras.filter((c) => esDelMesActual(c.fecha));
+  const gastoComprasMes = comprasDelMes.reduce((s, c) => s + (c.total || 0), 0);
+
+  let sinStock = 0, stockBajo = 0;
+  state.products.forEach((p) =>
+    (p.colores || []).forEach((c) =>
+      (c.talles || []).forEach((t) => {
+        const st = Number(t.stock) || 0;
+        if (st <= 0) sinStock++;
+        else if (st <= umbral) stockBajo++;
+      })
+    )
+  );
+
+  const cards = [
+    { label: "Ventas del mes", value: fmt.format(totalVentasMes), cls: "" },
+    { label: "Cantidad de ventas (mes)", value: ventasMes.length, cls: "" },
+    { label: "Productos vendidos (mes)", value: productosVendidosMes, cls: "" },
+    { label: "Ganancia estimada (mes)", value: fmt.format(gananciaMes), cls: "good" },
+    { label: "Gastado en compras (mes)", value: fmt.format(gastoComprasMes), cls: "" },
+    { label: "Stock bajo", value: stockBajo, cls: stockBajo ? "warn" : "" },
+    { label: "Sin stock", value: sinStock, cls: sinStock ? "danger" : "" },
+    { label: "Productos activos", value: state.products.filter((p) => p.activo !== false).length, cls: "" }
+  ];
+  $("#dash-cards").innerHTML = cards
+    .map((c) => `<div class="dash-card ${c.cls}"><div class="dc-label">${escHtml(c.label)}</div><div class="dc-value">${escHtml(c.value)}</div></div>`)
+    .join("");
+
+  const alertas = [];
+  state.products.forEach((p) =>
+    (p.colores || []).forEach((c) =>
+      (c.talles || []).forEach((t) => {
+        const st = Number(t.stock) || 0;
+        if (st <= umbral) alertas.push({ producto: p.nombre, color: c.nombre, talle: t.talle, stock: st });
+      })
+    )
+  );
+  alertas.sort((a, b) => a.stock - b.stock);
+
+  const alertBox = $("#dash-alerts");
+  if (!alertas.length) {
+    alertBox.innerHTML = `<p style="color:var(--muted);">✓ No hay alertas de stock por ahora.</p>`;
+  } else {
+    alertBox.innerHTML =
+      alertas
+        .slice(0, 12)
+        .map(
+          (a) => `
+      <div class="alert-row">
+        <span>${escHtml(a.producto)} — ${escHtml(a.color)} — talle ${escHtml(a.talle)}</span>
+        <span class="a-pill ${a.stock === 0 ? "agotado" : "bajo"}">${a.stock === 0 ? "Sin stock" : a.stock + " unidad(es)"}</span>
+      </div>`
+        )
+        .join("") +
+      (alertas.length > 12
+        ? `<p style="font-size:.8rem;color:var(--muted);margin-top:8px;">y ${alertas.length - 12} más — mirá la pestaña Stock para el listado completo.</p>`
+        : "");
+  }
+
+  const recientes = [...state.movimientos].sort((a, b) => new Date(b.fecha) - new Date(a.fecha)).slice(0, 8);
+  $("#dash-recent-mov").innerHTML = recientes.length
+    ? recientes.map(movRowHtml).join("")
+    : `<p style="color:var(--muted);">Todavía no hay movimientos registrados.</p>`;
+
+  $("#tab-count-productos").textContent = state.products.length ? "(" + state.products.length + ")" : "";
+}
