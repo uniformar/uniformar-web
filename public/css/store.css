@@ -1375,3 +1375,243 @@ body.modal-open {
     padding: 16px;
   }
 }
+
+/* ==========================================================================
+   ETAPA 6 — Mobile First Above-the-Fold, Categorías, Swatches, Smart Sticky
+   ========================================================================== */
+.hero.hero--slim {
+  padding: 14px 0;
+  text-align: left;
+  background: #FFFFFF;
+  border-bottom: 1px solid var(--store-border);
+}
+.hero.hero--slim::before,
+.hero.hero--slim::after {
+  display: none;
+}
+.hero-slim-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.hero-slim-copy h1 {
+  font-size: clamp(18px, 2.5vw, 24px);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--color-primary);
+}
+.hero-slim-copy p.lead {
+  font-size: 0.84rem;
+  color: var(--store-muted);
+  margin: 3px 0 0;
+  max-width: 560px;
+}
+.hero-slim-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--store-muted);
+}
+.hero.hero--slim.has-banner {
+  padding: 28px 0;
+  color: #fff;
+}
+.hero.hero--slim.has-banner h1,
+.hero.hero--slim.has-banner p.lead,
+.hero.hero--slim.has-banner .hero-slim-pills {
+  color: #fff;
+}
+
+/* Categorías rápidas visibles */
+.cat-tabs-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 8px;
+  padding-bottom: 1px;
+}
+.cat-tabs-row::-webkit-scrollbar {
+  display: none;
+}
+.cat-tab {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--store-border);
+  background: #fff;
+  color: var(--store-muted);
+  font-size: 0.79rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+.cat-tab:hover {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.cat-tab.active {
+  background: var(--color-primary-light);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+/* Smart sticky collapse en mobile al scrollear hacia abajo */
+.catalog-sticky-bar.is-compact {
+  padding: 8px 0;
+}
+.catalog-sticky-bar.is-compact .size-bar-row {
+  margin-bottom: 0;
+}
+.catalog-sticky-bar.is-compact .sticky-collapsible {
+  display: none;
+}
+
+/* Drawer de filtros con swatches visuales de color */
+.filters-drawer {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.filters-drawer-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.cat-select-fallback {
+  display: none;
+}
+.color-swatches-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid #EEF2F6;
+}
+.color-filter-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--store-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.color-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.color-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--store-border);
+  background: #fff;
+  color: var(--store-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+.color-pill:hover {
+  border-color: var(--color-primary);
+}
+.color-pill.active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+.color-pill-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  flex-shrink: 0;
+}
+
+/* Botón compartir discreto */
+.share-search-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--store-border);
+  background: transparent;
+  color: var(--store-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.share-search-btn svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+.share-search-btn:hover {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+  background: #fff;
+}
+
+/* Nota sutil de última unidad fuera de la foto */
+.card-last-note {
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: #9A5B00;
+  margin-top: 1px;
+}
+
+/* Botón flotante WhatsApp inteligente (no tapa el corazón al entrar en celular) */
+.wa-float--smart {
+  width: 50px;
+  height: 50px;
+  bottom: 18px;
+  right: 18px;
+  box-shadow: 0 8px 20px rgba(37, 211, 102, 0.34);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.wa-float--smart svg {
+  width: 24px;
+  height: 24px;
+}
+
+@media (max-width: 860px) {
+  .hero.hero--slim {
+    padding: 10px 0;
+  }
+  .hero-slim-pills {
+    display: none;
+  }
+  .hero-slim-copy p.lead {
+    display: none;
+  }
+  .catalog-meta-row {
+    padding: 10px 0 8px;
+  }
+  .filters-drawer-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .wa-float--smart {
+    width: 46px;
+    height: 46px;
+    bottom: 14px;
+    right: 14px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(10px) scale(0.92);
+  }
+  .wa-float--smart.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+}

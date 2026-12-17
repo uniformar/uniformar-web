@@ -229,7 +229,10 @@ function renderQuickGrid() {
         ${img ? `<img src="${escAttr(img)}" loading="lazy" alt="${escAttr(p.nombre)}">` : "Sin foto"}
       </div>
       <div class="quick-body">
-        <div class="quick-title">${escHtml(p.nombre)}</div>
+        <div class="quick-title-row">
+          <div class="quick-title">${escHtml(p.nombre)}</div>
+          <button class="qd-share-btn" data-qd-share="${escAttr(p.id)}" type="button" title="Copiar link y detalle para WhatsApp" aria-label="Compartir producto">🔗</button>
+        </div>
         <div class="quick-meta">
           ${p.color ? `<span class="swatch-dot" style="background:${escAttr(p.colorHex || "#05396C")}"></span>` : ""}
           <span class="quick-price">${escHtml(priceRange(p, true))}</span>
@@ -244,6 +247,18 @@ function renderQuickGrid() {
   $$("[data-qd-pick]", grid).forEach((btn) =>
     btn.addEventListener("click", () => {
       addVariantToTicket(btn.getAttribute("data-qd-pick"), btn.getAttribute("data-qd-size"));
+    })
+  );
+
+  $$("[data-qd-share]", grid).forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const p = state.products.find((x) => x.id === btn.getAttribute("data-qd-share"));
+      if (!p) return;
+      const avail = availableTalles(p);
+      const url = `${getStoreBaseUrl()}?p=${encodeURIComponent(p.id)}`;
+      const priceTxt = priceRange(p, true);
+      const msg = `*${p.nombre}* — ${priceTxt}\nTalles disponibles: ${avail.join(", ")}\n${url}`;
+      copyText(msg, `Copiado link de ${p.nombre} ✓`);
     })
   );
 }

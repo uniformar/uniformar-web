@@ -30,6 +30,26 @@ export function setModalFavoriteCallback(fn) {
   onFavChangeCallback = fn;
 }
 
+function attachHorizontalSwipe(el, onSwipeLeft, onSwipeRight) {
+  if (!el) return;
+  let startX = 0;
+  let startY = 0;
+  el.addEventListener("touchstart", (e) => {
+    if (!e.touches || e.touches.length !== 1) return;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+  }, { passive: true });
+  el.addEventListener("touchend", (e) => {
+    if (!e.changedTouches || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - startX;
+    const dy = e.changedTouches[0].clientY - startY;
+    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      if (dx < 0) onSwipeLeft();
+      else onSwipeRight();
+    }
+  }, { passive: true });
+}
+
 function syncProductUrl(productId) {
   const url = new URL(location.href);
   if (productId) url.searchParams.set("p", productId);
@@ -49,6 +69,24 @@ export function closeLightbox(state) {
   state.lightboxOpen = false;
 }
 
+function openSingleImageLightbox(state, imgUrl, caption) {
+  const lb = $("#lightbox-root");
+  if (!lb || !imgUrl) return;
+  state.lightboxOpen = true;
+  lb.innerHTML = `
+    <div class="lightbox-overlay" id="lb-overlay">
+      <button class="lightbox-close" id="lb-close" type="button" aria-label="Cerrar zoom">✕</button>
+      <figure class="lightbox-stage">
+        <img src="${escAttr(imgUrl)}" alt="${escAttr(caption)}">
+        <figcaption>${escHtml(caption)}</figcaption>
+      </figure>
+    </div>`;
+  $("#lb-overlay").addEventListener("click", (e) => {
+    if (e.target.id === "lb-overlay") closeLightbox(state);
+  });
+  $("#lb-close").addEventListener("click", () => closeLightbox(state));
+}
+
 function openLightbox(state) {
   const p = state.selected;
   if (!p) return;
@@ -64,12 +102,23 @@ function openLightbox(state) {
     <div class="lightbox-overlay" id="lb-overlay">
       <button class="lightbox-close" id="lb-close" type="button" aria-label="Cerrar zoom">✕</button>
       ${imgs.length > 1 ? `<button class="lightbox-nav lightbox-nav--prev" id="lb-prev" type="button" aria-label="Anterior">‹</button>` : ""}
-      <figure class="lightbox-stage">
+      <figure class="lightbox-stage" id="lb-stage">
         <img src="${escAttr(imgs[idx])}" alt="${escAttr(p.nombre)}">
         <figcaption>${escHtml(p.nombre)}${imgs.length > 1 ? ` · ${idx + 1} / ${imgs.length}` : ""}</figcaption>
       </figure>
       ${imgs.length > 1 ? `<button class="lightbox-nav lightbox-nav--next" id="lb-next" type="button" aria-label="Siguiente">›</button>` : ""}
     </div>`;
+
+  const goPrev = () => {
+    state.galleryIndex = (idx - 1 + imgs.length) % imgs.length;
+    renderProductModal(state);
+    openLightbox(state);
+  };
+  const goNext = () => {
+    state.galleryIndex = (idx + 1) % imgs.length;
+    renderProductModal(state);
+    openLightbox(state);
+  };
 
   $("#lb-overlay").addEventListener("click", (e) => {
     if (e.target.id === "lb-overlay") closeLightbox(state);
@@ -77,16 +126,9 @@ function openLightbox(state) {
   $("#lb-close").addEventListener("click", () => closeLightbox(state));
   const prev = $("#lb-prev");
   const next = $("#lb-next");
-  if (prev) prev.addEventListener("click", () => {
-    state.galleryIndex = (idx - 1 + imgs.length) % imgs.length;
-    renderProductModal(state);
-    openLightbox(state);
-  });
-  if (next) next.addEventListener("click", () => {
-    state.galleryIndex = (idx + 1) % imgs.length;
-    renderProductModal(state);
-    openLightbox(state);
-  });
+  if (prev) prev.addEventListener("click", goPrev);
+  if (next) next.addEventListener("click", goNext);
+  if (imgs.length > 1) attachHorizontalSwipe($("#lb-stage"), goNext, goPrev);
 }
 
 export function closeProductModal(state) {
@@ -137,6 +179,7 @@ export function renderProductModal(state) {
   const talles = getProductTalles(p);
   const hasAnyStock = totalStock(p) > 0;
   const fav = isFavorite(state, p.id);
+  const c = state.config || {};
 
   const siblings = getSiblingColors(state.products, p, {
     includeOutOfStock: !!(state.filters && state.filters.incluirAgotados)
@@ -151,7 +194,7 @@ export function renderProductModal(state) {
     .join("");
 
   const selTalleObj = talles.find((t) => t.talle === state.selTalle);
-  const preciosOn = !(state.config && state.config.mostrarPrecios === false);
+  const preciosOn = !(c && c.mostrarPrecios === false);
   const priceShown = !preciosOn
     ? "Consultar precio"
     : selTalleObj
@@ -204,27 +247,33 @@ export function renderProductModal(state) {
         </div>`
       : "";
 
+  const guideNote = c.guiaTallesNota || "¿Dudás entre dos talles? Escribinos por WhatsApp con tu altura y peso y te asesoramos al toque.";
   const sizeGuideHtml = state.showSizeGuide
     ? `<div class="size-guide-box">
-        <div class="size-guide-head">
-          <strong>Guía orientativa de talles (cm)</strong>
-          <span>Medidas corporales aproximadas</span>
-        </div>
-        <div style="overflow-x:auto;">
-          <table class="size-guide-table">
-            <thead><tr><th>Talle</th><th>Busto / Pecho</th><th>Cintura</th><th>Cadera</th></tr></thead>
-            <tbody>
-              ${SIZE_GUIDE_ROWS.map((r) => `<tr><td><strong>${r.talle}</strong></td><td>${r.busto}</td><td>${r.cintura}</td><td>${r.cadera}</td></tr>`).join("")}
-            </tbody>
-          </table>
-        </div>
-        <p class="size-guide-note">¿Dudás entre dos talles? Escribinos por WhatsApp con tu altura y peso y te asesoramos al toque.</p>
+        ${c.guiaTallesImg
+          ? `<div class="size-guide-head">
+              <strong>Guía de talles</strong>
+              <span>Tocá la imagen para ampliar</span>
+            </div>
+            <img src="${escAttr(c.guiaTallesImg)}" id="size-guide-zoom-img" alt="Guía de talles" style="width:100%;border-radius:8px;cursor:zoom-in;border:1px solid var(--store-border);">`
+          : `<div class="size-guide-head">
+              <strong>Guía orientativa de talles (cm)</strong>
+              <span>Medidas corporales aproximadas</span>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="size-guide-table">
+                <thead><tr><th>Talle</th><th>Busto / Pecho</th><th>Cintura</th><th>Cadera</th></tr></thead>
+                <tbody>
+                  ${SIZE_GUIDE_ROWS.map((r) => `<tr><td><strong>${r.talle}</strong></td><td>${r.busto}</td><td>${r.cintura}</td><td>${r.cadera}</td></tr>`).join("")}
+                </tbody>
+              </table>
+            </div>`}
+        <p class="size-guide-note">${escHtml(guideNote)}</p>
       </div>`
     : "";
 
   const descHtml = sanitizeRichDescription(p.descripcion);
   const shareUrl = buildProductShareUrl(p.id);
-  const c = state.config || {};
 
   let waHref = "#";
   let waLabel = "💬 Consultar por WhatsApp";
@@ -377,23 +426,28 @@ export function renderProductModal(state) {
     }
   });
 
-  if (mainImg) {
-    $("#main-img-stage").addEventListener("click", (e) => {
+  const stage = $("#main-img-stage");
+  if (mainImg && stage) {
+    stage.addEventListener("click", (e) => {
       if (e.target.closest(".gallery-arrow")) return;
       openLightbox(state);
     });
   }
 
-  const prevBtn = $("#gal-prev");
-  const nextBtn = $("#gal-next");
-  if (prevBtn) prevBtn.addEventListener("click", () => {
+  const goPrev = () => {
     state.galleryIndex = (idx - 1 + imgs.length) % imgs.length;
     renderProductModal(state);
-  });
-  if (nextBtn) nextBtn.addEventListener("click", () => {
+  };
+  const goNext = () => {
     state.galleryIndex = (idx + 1) % imgs.length;
     renderProductModal(state);
-  });
+  };
+
+  const prevBtn = $("#gal-prev");
+  const nextBtn = $("#gal-next");
+  if (prevBtn) prevBtn.addEventListener("click", goPrev);
+  if (nextBtn) nextBtn.addEventListener("click", goNext);
+  if (imgs.length > 1) attachHorizontalSwipe(stage, goNext, goPrev);
 
   $$("[data-img-idx]").forEach((el) =>
     el.addEventListener("click", () => {
@@ -407,6 +461,13 @@ export function renderProductModal(state) {
     guideBtn.addEventListener("click", () => {
       state.showSizeGuide = !state.showSizeGuide;
       renderProductModal(state);
+    });
+  }
+
+  const guideImg = $("#size-guide-zoom-img");
+  if (guideImg) {
+    guideImg.addEventListener("click", () => {
+      openSingleImageLightbox(state, c.guiaTallesImg, "Guía de talles · " + (c.nombreTienda || "UniformAR"));
     });
   }
 

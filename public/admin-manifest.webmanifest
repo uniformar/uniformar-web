@@ -1,0 +1,18 @@
+{
+  "name": "UniformAR Admin",
+  "short_name": "UniformAR",
+  "description": "Panel rápido de ventas y stock para UniformAR",
+  "start_url": "/admin.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#05396C",
+  "theme_color": "#05396C",
+  "icons": [
+    {
+      "src": "/images/logo-stacked.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

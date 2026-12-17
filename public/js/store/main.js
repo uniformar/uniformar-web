@@ -9,8 +9,11 @@ import {
   syncInputsFromState,
   computeFilteredProducts,
   renderSizeBar,
+  renderCategoryTabs,
+  renderColorSwatches,
   renderActiveChips,
   renderResultsHeader,
+  initSmartStickyBar,
   initFilterEvents
 } from "./filters.js";
 import { renderCatalog } from "./catalog.js";
@@ -31,28 +34,31 @@ import {
 function applyBranding() {
   const c = storeState.config || {};
   document.title = `${c.nombreTienda || "UniformAR"} · Ambos y uniformes de salud`;
-  $("#hero-title").textContent = c.heroTitulo || "UNIFORMAR";
-  $("#hero-tag").textContent = c.heroTagline || "";
-  $("#hero-tag").style.display = c.heroTagline ? "" : "none";
-  $("#hero-desc").textContent = c.descripcion || "";
+
+  const heroTitle = $("#hero-title");
+  if (heroTitle) heroTitle.textContent = c.heroTagline || c.heroTitulo || "Ambos y uniformes de salud";
+
+  const heroDesc = $("#hero-desc");
+  if (heroDesc) {
+    heroDesc.textContent = c.descripcion || "";
+    heroDesc.classList.toggle("hidden", !c.descripcion);
+  }
+
   $("#foot-desc").textContent = c.descripcion || "";
   $("#foot-wa").textContent = "WhatsApp: " + (c.whatsapp ? "+" + c.whatsapp : "—");
   $("#foot-loc").textContent = c.ubicacion || "";
   $("#foot-envios").textContent = c.mensajeEnvios || "";
 
-  const eyebrow = $("#hero-eyebrow");
-  if (eyebrow && c.ubicacion) eyebrow.textContent = `Indumentaria clínica · ${c.ubicacion}`;
-
   const ann = $("#announcement-bar-text");
   if (ann) {
-    const parts = [c.ubicacion, c.mensajeEnvios, c.metodosPago].filter(Boolean);
-    ann.textContent = parts.length ? parts.join("  ·  ") : "Stock actualizado en tiempo real · Consultá y coordiná por WhatsApp";
+    const parts = [c.ubicacion, c.mensajeEnvios].filter(Boolean);
+    ann.textContent = parts.length ? parts.join(" · ") : "Stock real actualizado por talle · Consultá por WhatsApp";
   }
 
   const ig = c.instagram ? `https://www.instagram.com/${c.instagram.replace("@", "")}/` : "#";
   const wa = waLink(c.whatsapp, `Hola! Vengo de la web de ${c.nombreTienda || "UniformAR"} 🙂`);
   ["#ig-link", "#ig-link-2"].forEach((s) => { const el = $(s); if (el) el.href = ig; });
-  ["#wa-link", "#wa-link-2", "#wa-link-hero", "#wa-float"].forEach((s) => { const el = $(s); if (el) el.href = wa; });
+  ["#wa-link", "#wa-link-2", "#wa-float"].forEach((s) => { const el = $(s); if (el) el.href = wa; });
 
   if (c.colorPrimario) {
     document.documentElement.style.setProperty("--navy", c.colorPrimario);
@@ -74,7 +80,7 @@ function applyBranding() {
   if (heroSection) {
     if (c.bannerDataUrl) {
       heroSection.classList.add("has-banner");
-      heroSection.style.backgroundImage = `linear-gradient(180deg, rgba(5,57,108,.65), rgba(5,57,108,.85)), url("${c.bannerDataUrl}")`;
+      heroSection.style.backgroundImage = `linear-gradient(180deg, rgba(5,57,108,.68), rgba(5,57,108,.86)), url("${c.bannerDataUrl}")`;
       heroSection.style.backgroundSize = "cover";
       heroSection.style.backgroundPosition = "center";
     } else {
@@ -103,16 +109,18 @@ function updateStoreView(updateUrl = true) {
   if (updateUrl) syncUrlFromFilters();
   computeFilteredProducts();
   renderSizeBar(updateStoreView);
+  renderCategoryTabs(updateStoreView);
+  renderColorSwatches(updateStoreView);
   renderActiveChips(updateStoreView);
   renderResultsHeader();
   renderCatalog({
     onOpenProduct: (id, activeTalle) => openProductModal(storeState, id, activeTalle),
     onResetFilters: () => {
-      buildFilterOptions();
+      buildFilterOptions(updateStoreView);
       updateStoreView(true);
     },
     onEnableOutOfStock: () => {
-      buildFilterOptions();
+      buildFilterOptions(updateStoreView);
       updateStoreView(true);
     },
     onFavoriteChange: () => updateStoreView(false)
@@ -146,6 +154,7 @@ async function loadData() {
 
 function initGlobalEvents() {
   initFilterEvents(updateStoreView);
+  initSmartStickyBar();
   setModalFavoriteCallback(() => updateStoreView(false));
 
   document.addEventListener("keydown", (e) => {

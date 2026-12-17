@@ -33,6 +33,8 @@ const DEFAULT_CONFIG = {
   logoDataUrl: "",
   bannerDataUrl: "",
   faviconDataUrl: "",
+  guiaTallesImg: "",
+  guiaTallesNota: "",
   horarios: "",
   metodosPago: "",
   mostrarPrecios: true,
@@ -244,6 +246,7 @@ function normalizarProductoV2(p) {
     etiquetas: Array.isArray(p.etiquetas) ? p.etiquetas.map((e) => String(e).trim()).filter(Boolean) : [],
     activo: p.activo !== false,
     destacado: !!p.destacado,
+    nuevo: !!p.nuevo,
     imagenes: Array.isArray(p.imagenes) ? p.imagenes.filter(Boolean) : [],
     talles: ordenarTallesObjs([...tallesMap.values()]),
     creadoEn: p.creadoEn || now,
@@ -476,6 +479,8 @@ function sanitizePublicConfig(config) {
     logoDataUrl: c.logoDataUrl,
     bannerDataUrl: c.bannerDataUrl,
     faviconDataUrl: c.faviconDataUrl,
+    guiaTallesImg: c.guiaTallesImg,
+    guiaTallesNota: c.guiaTallesNota,
     horarios: c.horarios,
     metodosPago: c.metodosPago,
     mostrarPrecios: c.mostrarPrecios !== false
@@ -497,6 +502,7 @@ function sanitizePublicProduct(p) {
     descripcion: p.descripcion || "",
     etiquetas: Array.isArray(p.etiquetas) ? p.etiquetas : [],
     destacado: !!p.destacado,
+    nuevo: !!p.nuevo,
     creadoEn: p.creadoEn || "",
     imagenes: Array.isArray(p.imagenes) ? p.imagenes : [],
     talles: (p.talles || []).map((t) => ({
@@ -550,7 +556,7 @@ function getMediaStats(config, productos) {
   let productInline = 0;
   let totalUrl = 0;
 
-  ["logoDataUrl", "bannerDataUrl", "faviconDataUrl"].forEach((k) => {
+  ["logoDataUrl", "bannerDataUrl", "faviconDataUrl", "guiaTallesImg"].forEach((k) => {
     const val = config && config[k];
     if (isInlineImage(val)) configInline++;
     else if (val) totalUrl++;

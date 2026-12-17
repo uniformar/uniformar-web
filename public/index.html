@@ -6,19 +6,22 @@
 <title>UniformAR · Ambos y uniformes de salud</title>
 <meta name="description" content="Ambos y uniformes profesionales para salud. Mirá modelos con stock real por talle, colores disponibles y consultá por WhatsApp.">
 <meta name="theme-color" content="#05396C">
+<!-- OG_TAGS -->
 <link rel="icon" href="images/logo-stacked.png">
+<link rel="apple-touch-icon" href="images/logo-stacked.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=5">
-<link rel="stylesheet" href="css/store.css?v=5">
+<link rel="stylesheet" href="estilo.css?v=6">
+<link rel="stylesheet" href="css/store.css?v=6">
 </head>
 <body>
 
 <a href="#catalogo" class="skip-link">Ir al catálogo</a>
 
 <div class="announcement-bar">
-  <span id="announcement-bar-text">Stock actualizado en tiempo real · Consultá y coordiná por WhatsApp</span>
+  <span id="announcement-bar-text">Stock real actualizado por talle · Consultá por WhatsApp</span>
 </div>
 
 <header class="site-header">
@@ -55,69 +58,64 @@
   </div>
 </header>
 
-<section class="hero hero--compact" id="hero-section">
-  <div class="container">
-    <div class="hero-inner">
-      <div class="hero-copy">
-        <span class="hero-eyebrow" id="hero-eyebrow">Indumentaria clínica · Villa Mercedes, San Luis</span>
-        <h1 id="hero-title">UNIFORMAR</h1>
-        <p class="tagline-script" id="hero-tag">ambos que te cuidan a vos</p>
-        <p class="lead" id="hero-desc">Cargando información de la tienda…</p>
-      </div>
-      <div class="hero-actions">
-        <a href="#catalogo" class="btn btn-navy">Explorar por talle</a>
-        <a id="wa-link-hero" class="btn btn-primary" href="#" target="_blank" rel="noopener">
-          <svg class="ico" viewBox="0 0 448 512" aria-hidden="true"><path d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.4 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1 34.8 34.9 56.2 81.2 56.1 130.5 0 101.8-84.9 184.6-186.6 184.6zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8-3.7 5.6-14.3 18-17.6 21.8-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7.9-6.9-.5-9.7-1.4-2.8-12.5-30.1-17.1-41.2-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2-3.7 0-9.7 1.4-14.8 6.9-5.1 5.6-19.4 19-19.4 46.3 0 27.3 19.9 53.7 22.6 57.4 2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4 4.6-13 4.6-24.1 3.2-26.4-1.3-2.5-5-3.9-10.5-6.6z"/></svg>
-          WhatsApp
-        </a>
-      </div>
+<section class="hero hero--slim" id="hero-section">
+  <div class="container hero-slim-inner">
+    <div class="hero-slim-copy">
+      <h1 id="hero-title">Ambos que te cuidan a vos</h1>
+      <p class="lead" id="hero-desc"></p>
     </div>
-    <div class="hero-pillars">
-      <span class="hero-pillar"><span class="hero-pillar-dot"></span>Stock real actualizado por talle</span>
-      <span class="hero-pillar"><span class="hero-pillar-dot"></span>Asesoramiento directo por WhatsApp</span>
-      <span class="hero-pillar"><span class="hero-pillar-dot"></span>Entrega coordinada y cambios simples</span>
+    <div class="hero-slim-pills">
+      <span class="hero-pillar"><span class="hero-pillar-dot"></span>Stock real por talle</span>
+      <span class="hero-pillar"><span class="hero-pillar-dot"></span>Cambios simples</span>
+      <span class="hero-pillar"><span class="hero-pillar-dot"></span>Atención directa por WhatsApp</span>
     </div>
   </div>
 </section>
 
 <div id="catalogo">
-  <div class="catalog-sticky-bar">
+  <div class="catalog-sticky-bar" id="catalog-sticky-bar">
     <div class="container">
       <div class="size-bar-row">
-        <span class="size-bar-label">Tu talle:</span>
+        <span class="size-bar-label">Talle:</span>
         <div class="size-bar-pills" id="size-bar-pills" role="group" aria-label="Filtrar por talle"></div>
       </div>
 
-      <div class="search-controls-row">
-        <div class="store-search-wrap">
-          <svg class="search-ico" viewBox="0 0 512 512" aria-hidden="true"><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z"/></svg>
-          <input type="search" id="f-search" placeholder="Buscar modelo, color o tela (ej: Yazmin, azul, batista)…" aria-label="Buscar productos" autocomplete="off">
-          <button type="button" class="search-clear-btn hidden" id="f-search-clear" aria-label="Limpiar búsqueda">✕</button>
+      <div class="sticky-collapsible">
+        <div class="cat-tabs-row hidden" id="cat-tabs-row" role="tablist" aria-label="Categorías"></div>
+
+        <div class="search-controls-row">
+          <div class="store-search-wrap">
+            <svg class="search-ico" viewBox="0 0 512 512" aria-hidden="true"><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z"/></svg>
+            <input type="search" id="f-search" placeholder="Buscar modelo, color o tela…" aria-label="Buscar productos" autocomplete="off">
+            <button type="button" class="search-clear-btn hidden" id="f-search-clear" aria-label="Limpiar búsqueda">✕</button>
+          </div>
+
+          <button class="filters-drawer-toggle" id="filters-toggle" type="button" aria-expanded="false" aria-controls="filters-drawer">
+            <svg viewBox="0 0 512 512" aria-hidden="true"><path d="M0 416c0-17.7 14.3-32 32-32l54.7 0c14.3-36.5 49.7-62 91.3-62s77 25.5 91.3 62L480 384c17.7 0 32 14.3 32 32s-14.3 32-32 32l-210.7 0c-14.3 36.5-49.7 62-91.3 62s-77-25.5-91.3-62L32 448c-17.7 0-32-14.3-32-32zm192 0a32 32 0 1 0 -64 0 32 32 0 1 0 64 0zM512 256c0 17.7-14.3 32-32 32l-274.7 0c-14.3 36.5-49.7 62-91.3 62s-77-25.5-91.3-62L32 288c-17.7 0-32-14.3-32-32s14.3-32 32-32l9.3 0c14.3-36.5 49.7-62 91.3-62s77 25.5 91.3 62L480 224c17.7 0 32 14.3 32 32zM192 256a32 32 0 1 0 -64 0 32 32 0 1 0 64 0zM320 96c0 17.7-14.3 32-32 32l-146.7 0c-14.3 36.5-49.7 62-91.3 62s-77-25.5-91.3-62L32 128c-17.7 0-32-14.3-32-32S14.3 64 32 64l114.7 0C161 27.5 196.3 2 238 2s77 25.5 91.3 62L320 64c17.7 0 32 14.3 32 32z"/></svg>
+            Filtros
+            <span class="filters-count-badge hidden" id="filters-active-count"></span>
+          </button>
         </div>
 
-        <button class="filters-drawer-toggle" id="filters-toggle" type="button" aria-expanded="false" aria-controls="filters-drawer">
-          <svg viewBox="0 0 512 512" aria-hidden="true"><path d="M0 416c0-17.7 14.3-32 32-32l54.7 0c14.3-36.5 49.7-62 91.3-62s77 25.5 91.3 62L480 384c17.7 0 32 14.3 32 32s-14.3 32-32 32l-210.7 0c-14.3 36.5-49.7 62-91.3 62s-77-25.5-91.3-62L32 448c-17.7 0-32-14.3-32-32zm192 0a32 32 0 1 0 -64 0 32 32 0 1 0 64 0zM512 256c0 17.7-14.3 32-32 32l-274.7 0c-14.3 36.5-49.7 62-91.3 62s-77-25.5-91.3-62L32 288c-17.7 0-32-14.3-32-32s14.3-32 32-32l9.3 0c14.3-36.5 49.7-62 91.3-62s77 25.5 91.3 62L480 224c17.7 0 32 14.3 32 32zM192 256a32 32 0 1 0 -64 0 32 32 0 1 0 64 0zM320 96c0 17.7-14.3 32-32 32l-146.7 0c-14.3 36.5-49.7 62-91.3 62s-77-25.5-91.3-62L32 128c-17.7 0-32-14.3-32-32S14.3 64 32 64l114.7 0C161 27.5 196.3 2 238 2s77 25.5 91.3 62L320 64c17.7 0 32 14.3 32 32z"/></svg>
-          Filtros
-          <span class="filters-count-badge hidden" id="filters-active-count"></span>
-        </button>
-      </div>
-
-      <div class="filters-drawer" id="filters-drawer">
-        <select id="f-categoria" aria-label="Filtrar por categoría"><option value="">Todas las categorías</option></select>
-        <select id="f-color" aria-label="Filtrar por color"><option value="">Todos los colores</option></select>
-        <select id="f-tela" aria-label="Filtrar por tela" class="hidden"><option value="">Todas las telas</option></select>
-        <select id="f-orden" aria-label="Ordenar productos">
-          <option value="orden">Orden de la tienda</option>
-          <option value="nuevos">Más nuevos</option>
-          <option value="precio-asc">Precio: menor a mayor</option>
-          <option value="precio-desc">Precio: mayor a menor</option>
-          <option value="nombre">Nombre A-Z</option>
-        </select>
-        <button type="button" class="offer-toggle-chip hidden" id="f-ofertas-btn">Solo ofertas</button>
-        <button type="button" class="fav-toggle-chip hidden" id="f-favoritos-btn">♥ Favoritos</button>
-        <label class="oos-toggle-label">
-          <input type="checkbox" id="f-agotados"> Ver también agotados
-        </label>
+        <div class="filters-drawer" id="filters-drawer">
+          <div class="filters-drawer-row">
+            <select id="f-categoria" aria-label="Filtrar por categoría" class="cat-select-fallback"><option value="">Todas las categorías</option></select>
+            <select id="f-tela" aria-label="Filtrar por tela" class="hidden"><option value="">Todas las telas</option></select>
+            <select id="f-orden" aria-label="Ordenar productos">
+              <option value="orden">Orden de la tienda</option>
+              <option value="nuevos">Más nuevos</option>
+              <option value="precio-asc">Precio: menor a mayor</option>
+              <option value="precio-desc">Precio: mayor a menor</option>
+              <option value="nombre">Nombre A-Z</option>
+            </select>
+            <button type="button" class="offer-toggle-chip hidden" id="f-ofertas-btn">Solo ofertas</button>
+            <button type="button" class="fav-toggle-chip hidden" id="f-favoritos-btn">♥ Favoritos</button>
+            <label class="oos-toggle-label">
+              <input type="checkbox" id="f-agotados"> Ver también agotados
+            </label>
+          </div>
+          <div class="color-swatches-filter hidden" id="color-swatches-filter"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -125,7 +123,10 @@
   <main class="container">
     <div class="catalog-meta-row">
       <span class="results-summary" id="results-summary">Cargando stock disponible…</span>
-      <button type="button" class="share-search-btn" id="share-search-btn">Copiar link</button>
+      <button type="button" class="share-search-btn" id="share-search-btn" title="Compartir vista actual" aria-label="Compartir catálogo">
+        <svg viewBox="0 0 448 512" aria-hidden="true"><path d="M352 224c53 0 96-43 96-96s-43-96-96-96s-96 43-96 96c0 4 .2 8 .7 11.9l-94.1 47C145.4 170.2 121.9 160 96 160c-53 0-96 43-96 96s43 96 96 96c25.9 0 49.4-10.2 66.6-26.9l94.1 47c-.5 3.9-.7 7.8-.7 11.9c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-25.9 0-49.4 10.2-66.6 26.9l-94.1-47c.5-3.9 .7-7.8 .7-11.9s-.2-8-.7-11.9l94.1-47C302.6 213.8 326.1 224 352 224z"/></svg>
+        <span>Compartir</span>
+      </button>
     </div>
 
     <div class="active-filters-row hidden" id="active-filters"></div>
@@ -188,7 +189,7 @@
   <p class="footer-bottom">© <span id="year"></span> UniformAR · Identidad profesional</p>
 </footer>
 
-<a id="wa-float" class="wa-float" href="#" target="_blank" rel="noopener" aria-label="Consultar por WhatsApp">
+<a id="wa-float" class="wa-float wa-float--smart" href="#" target="_blank" rel="noopener" aria-label="Consultar por WhatsApp">
   <svg viewBox="0 0 448 512" aria-hidden="true"><path d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.4 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1 34.8 34.9 56.2 81.2 56.1 130.5 0 101.8-84.9 184.6-186.6 184.6zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8-3.7 5.6-14.3 18-17.6 21.8-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7.9-6.9-.5-9.7-1.4-2.8-12.5-30.1-17.1-41.2-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2-3.7 0-9.7 1.4-14.8 6.9-5.1 5.6-19.4 19-19.4 46.3 0 27.3 19.9 53.7 22.6 57.4 2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4 4.6-13 4.6-24.1 3.2-26.4-1.3-2.5-5-3.9-10.5-6.6z"/></svg>
 </a>
 
@@ -196,6 +197,6 @@
 <div id="lightbox-root"></div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="js/store/main.js?v=5"></script>
+<script type="module" src="js/store/main.js?v=6"></script>
 </body>
 </html>

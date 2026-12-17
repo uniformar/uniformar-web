@@ -34,6 +34,7 @@ export function notifyRefresh(scope = "all") {
 export function handleUnauthorized() {
   toast("Sesión inválida, volvé a ingresar.", true);
   sessionStorage.removeItem("uniformar_admin_pw");
+  localStorage.removeItem("uniformar_admin_pw_saved");
   location.reload();
 }
 

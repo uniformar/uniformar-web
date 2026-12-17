@@ -4,6 +4,14 @@ import { getProductTalles, totalStock, availableTalles } from "../shared/stock.j
 import { state, saveProductApi, deleteProductApi, reorderProductsApi, callAdminApi, notifyRefresh } from "./state.js";
 import { uploadImageFile } from "./media.js";
 
+const prodUi = { filtro: "todos" };
+
+export function setProductQuickFilter(filtro) {
+  prodUi.filtro = filtro || "todos";
+  $$("[data-prod-filtro]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-prod-filtro") === prodUi.filtro));
+  renderProductList();
+}
+
 const COLOR_GRUPOS = [
   "Negro", "Blanco", "Azul", "Celeste", "Turquesa", "Verde", "Rosa",
   "Violeta", "Bordó", "Rojo", "Gris", "Beige", "Amarillo", "Naranja", "Estampado", "Otro"
@@ -29,6 +37,7 @@ function blankProduct() {
     descripcion: "",
     activo: true,
     destacado: false,
+    nuevo: false,
     imagenes: [],
     talles: [{ talle: "S", stock: 0, precio: "", precioAnterior: "" }]
   };
@@ -47,6 +56,10 @@ export function renderProductList() {
   const items = state.products
     .map((p, origIdx) => ({ p, origIdx }))
     .filter(({ p }) => {
+      if (prodUi.filtro === "sinfoto" && p.imagenes && p.imagenes.length) return false;
+      if (prodUi.filtro === "sincosto" && Number(p.costo) > 0) return false;
+      if (prodUi.filtro === "ocultosstock" && !(p.activo === false && totalStock(p) > 0)) return false;
+      if (prodUi.filtro === "nuevos" && !p.nuevo) return false;
       if (!q) return true;
       const hay = norm(`${p.nombre} ${p.modeloBase || ""} ${p.color || ""} ${p.colorGrupo || ""} ${p.tela || ""} ${p.categoria || ""} ${p.sku || ""}`);
       return q.split(/\s+/).every((w) => hay.includes(w));
@@ -57,7 +70,7 @@ export function renderProductList() {
     return;
   }
 
-  const canReorder = !q;
+  const canReorder = !q && prodUi.filtro === "todos";
 
   list.innerHTML = items
     .map(({ p, origIdx }) => {
@@ -130,6 +143,7 @@ function duplicateAsNewColor(id) {
     descripcion: orig.descripcion || "",
     activo: true,
     destacado: false,
+    nuevo: false,
     imagenes: [],
     talles: getProductTalles(orig).map((t) => ({
       talle: t.talle,
@@ -180,9 +194,10 @@ function syncFieldsToEditing() {
   setVal("#p-categoria", "categoria");
   setVal("#p-costo", "costo");
   setVal("#p-desc", "descripcion");
-  const activoEl = $("#p-activo"), destEl = $("#p-destacado");
+  const activoEl = $("#p-activo"), destEl = $("#p-destacado"), nuevoEl = $("#p-nuevo");
   if (activoEl) p.activo = activoEl.checked;
   if (destEl) p.destacado = destEl.checked;
+  if (nuevoEl) p.nuevo = nuevoEl.checked;
 
   const rows = $$(".talle-row");
   if (rows.length) {
@@ -297,6 +312,7 @@ function renderProductModal() {
           <div class="field" style="align-self:end;">
             <label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="p-activo" ${p.activo !== false ? "checked" : ""}> Visible en la tienda</label>
             <label style="display:flex;gap:6px;align-items:center;margin-top:6px;"><input type="checkbox" id="p-destacado" ${p.destacado ? "checked" : ""}> Destacado</label>
+            <label style="display:flex;gap:6px;align-items:center;margin-top:6px;"><input type="checkbox" id="p-nuevo" ${p.nuevo ? "checked" : ""}> Marcar como "Nuevo"</label>
           </div>
         </div>
 
@@ -466,6 +482,9 @@ export function initProductsEvents() {
   $("#new-product-btn").addEventListener("click", () => openProductModal(null));
   const searchEl = $("#prod-search");
   if (searchEl) searchEl.addEventListener("input", renderProductList);
+  $$("[data-prod-filtro]").forEach((btn) =>
+    btn.addEventListener("click", () => setProductQuickFilter(btn.getAttribute("data-prod-filtro")))
+  );
 
   const previewBtn = $("#bp-preview-btn");
   const applyBtn = $("#bp-apply-btn");

@@ -1,0 +1,18 @@
+{
+  "name": "UniformAR · Catálogo",
+  "short_name": "UniformAR",
+  "description": "Ambos y uniformes de salud con stock real por talle",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#05396C",
+  "icons": [
+    {
+      "src": "/images/logo-stacked.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

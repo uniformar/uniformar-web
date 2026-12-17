@@ -3,7 +3,7 @@ import { state, callAdminApi, onRefresh } from "./state.js";
 import { initAuth } from "./auth.js";
 import { renderMigrationBanner } from "./media.js";
 import { renderQuickDesk, initQuickDeskEvents } from "./quick-desk.js";
-import { renderDashboard } from "./dashboard.js";
+import { renderDashboard, setDashboardNavigateCallback } from "./dashboard.js";
 import { populateVentaPicker, renderVentasRecientes, initSalesEvents } from "./sales.js";
 import {
   populateCompraPicker,
@@ -16,7 +16,7 @@ import {
 import { populateAjustePicker, renderMovimientos, renderRestockTable, initStockEvents } from "./stock.js";
 import { renderClientesPanel, renderClientesCards, updateClientesDatalist, initClientsEvents } from "./clients.js";
 import { renderCategoriasPanel, initCategoriesEvents } from "./categories.js";
-import { renderProductList, populateBulkPriceFilters, initProductsEvents } from "./products.js";
+import { renderProductList, populateBulkPriceFilters, setProductQuickFilter, initProductsEvents } from "./products.js";
 import { renderReportes, initReportsEvents } from "./reports.js";
 import { renderConfig, initSettingsEvents } from "./settings.js";
 import { initCsvImportEvents } from "./csv-import.js";
@@ -111,6 +111,10 @@ async function loadAdminData() {
 onRefresh(() => renderAllViews());
 
 initTabs();
+setDashboardNavigateCallback((filtro) => {
+  switchTab("productos");
+  setProductQuickFilter(filtro);
+});
 initQuickDeskEvents();
 initSalesEvents();
 initPurchasesEvents();

@@ -1,12 +1,11 @@
-import { fmt, escHtml, escAttr, canonicalTalle } from "../shared/format.js";
+import { fmt, escHtml, escAttr, canonicalTalle, waLink } from "../shared/format.js";
 import { $, $$ } from "../shared/ui.js";
 import {
   totalStock,
   stockForTalle,
   availableTalles,
   priceRange,
-  getOfferInfo,
-  isNewProduct
+  getOfferInfo
 } from "../shared/stock.js";
 import { storeState, resetFiltersState } from "./state.js";
 import { isFavorite, toggleFavorite } from "./favorites.js";
@@ -25,20 +24,19 @@ function cardHtml(p) {
 
   const offer = !isOut ? getOfferInfo(p, f.talle) : null;
   const isLastUnit = !isOut && stockInTalle === 1;
-  const isNew = !isOut && isNewProduct(p, 21);
+  const isNew = !isOut && p.nuevo === true;
   const fav = isFavorite(storeState, p.id);
 
-  const badges = [];
+  // Máximo 1 sola etiqueta limpia sobre la foto para no tapar la prenda
+  let topBadge = "";
   if (isOut) {
-    badges.push('<span class="card-badge card-badge--oos">Sin stock</span>');
-  } else {
-    if (offer) badges.push(`<span class="card-badge card-badge--offer">-${offer.pct}%</span>`);
-    else if (p.destacado) badges.push('<span class="card-badge card-badge--featured">Destacado</span>');
-    else if (isNew) badges.push('<span class="card-badge card-badge--new">Nuevo</span>');
-
-    if (isLastUnit) {
-      badges.push(`<span class="card-badge card-badge--last">${f.talle ? "Último en " + escHtml(f.talle) : "Última unidad"}</span>`);
-    }
+    topBadge = '<span class="card-badge card-badge--oos">Sin stock</span>';
+  } else if (offer) {
+    topBadge = `<span class="card-badge card-badge--offer">-${offer.pct}%</span>`;
+  } else if (p.destacado) {
+    topBadge = '<span class="card-badge card-badge--featured">Destacado</span>';
+  } else if (isNew) {
+    topBadge = '<span class="card-badge card-badge--new">Nuevo</span>';
   }
 
   const fTalleNorm = f.talle ? canonicalTalle(f.talle).toUpperCase() : "";
@@ -52,6 +50,10 @@ function cardHtml(p) {
         .join("") + (avail.length > 6 ? `<span class="card-size-chip">+${avail.length - 6}</span>` : "")
     : `<span class="card-size-chip is-empty">Consultar reposición</span>`;
 
+  const lastUnitNote = isLastUnit
+    ? `<span class="card-last-note">${f.talle ? "Último en " + escHtml(f.talle) : "Última unidad"}</span>`
+    : "";
+
   const priceHtml = preciosOn && offer
     ? `<span class="price-now">${fmt.format(offer.precio)}</span><span class="price-old">${fmt.format(offer.precioAnterior)}</span>`
     : `<span class="price-now">${escHtml(priceRange(p, preciosOn, f.talle))}</span>`;
@@ -59,7 +61,7 @@ function cardHtml(p) {
   return `
   <article class="product-card ${isOut ? "is-oos" : ""} ${hoverImg ? "has-alt-img" : ""}" data-open="${escAttr(p.id)}" tabindex="0" role="button" aria-label="${escAttr(p.nombre)}">
     <div class="product-card__media">
-      ${badges.length ? `<div class="card-badges">${badges.join("")}</div>` : ""}
+      ${topBadge ? `<div class="card-badges">${topBadge}</div>` : ""}
       <button type="button" class="card-fav-btn ${fav ? "is-fav" : ""}" data-fav-toggle="${escAttr(p.id)}" aria-label="${fav ? "Quitar de favoritos" : "Guardar en favoritos"}" title="${fav ? "Quitar de favoritos" : "Guardar en favoritos"}">
         ${fav ? "♥" : "♡"}
       </button>
@@ -78,9 +80,21 @@ function cardHtml(p) {
           <span>${escHtml(p.color)}</span>
         </div>` : ""}
       <div class="card-sizes" aria-label="Talles disponibles">${sizeChips}</div>
+      ${lastUnitNote}
       <div class="product-card__price">${priceHtml}</div>
     </div>
   </article>`;
+}
+
+function buildEmptyWaMessage(f) {
+  const parts = [];
+  if (f.talle) parts.push(`talle ${f.talle}`);
+  if (f.cat) parts.push(f.cat.toLowerCase());
+  if (f.color) parts.push(`color ${f.color.toLowerCase()}`);
+  if (f.tela) parts.push(`en tela ${f.tela}`);
+  if (f.q.trim()) parts.push(`"${f.q.trim()}"`);
+  const detail = parts.length ? parts.join(", ") : "un modelo puntual";
+  return `¡Hola! Busqué ${detail} en la web y no vi stock disponible. ¿Sabés cuándo ingresa reposición?`;
 }
 
 export function renderCatalog({ onOpenProduct, onResetFilters, onEnableOutOfStock, onFavoriteChange }) {
@@ -99,11 +113,14 @@ export function renderCatalog({ onOpenProduct, onResetFilters, onEnableOutOfStoc
   if (!storeState.filtered.length) {
     const f = storeState.filters;
     const talleHint = f.talle ? ` en talle <strong>${escHtml(f.talle)}</strong>` : "";
+    const waHref = waLink((storeState.config && storeState.config.whatsapp) || "", buildEmptyWaMessage(f));
+
     el.innerHTML = `
       <div class="empty-state">
         <h3>No encontramos modelos disponibles${talleHint}</h3>
-        <p>Probá con otro filtro o consultanos por WhatsApp cuándo ingresa reposición.</p>
+        <p>Podés probar con otro filtro o consultarnos directo por WhatsApp cuándo ingresa reposición.</p>
         <div class="empty-state__actions">
+          <a class="btn btn-primary btn-sm" href="${escAttr(waHref)}" target="_blank" rel="noopener">💬 Consultar por WhatsApp</a>
           <button class="btn btn-navy btn-sm" id="empty-reset-btn" type="button">Ver todo lo disponible</button>
           ${!f.incluirAgotados ? `<button class="btn btn-outline btn-sm" id="empty-oos-btn" type="button">Ver también agotados</button>` : ""}
         </div>

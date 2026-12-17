@@ -1,5 +1,5 @@
 import { $, toast } from "../shared/ui.js";
-import { state, saveConfigApi } from "./state.js";
+import { state, saveConfigApi, callAdminApi } from "./state.js";
 import { uploadImageFile } from "./media.js";
 
 export function renderConfig() {
@@ -22,6 +22,7 @@ export function renderConfig() {
   $("#cfg-mostrarprecios").checked = c.mostrarPrecios !== false;
   $("#logo-preview-img").src = c.logoDataUrl || "images/logo.png";
   $("#favicon-preview-img").src = c.faviconDataUrl || "images/logo-stacked.png";
+
   if (c.bannerDataUrl) {
     $("#banner-preview-img").src = c.bannerDataUrl;
     $("#banner-preview-img").style.display = "";
@@ -30,6 +31,21 @@ export function renderConfig() {
     $("#banner-preview-img").style.display = "none";
     $("#banner-preview-empty").style.display = "";
   }
+
+  const guiaImg = $("#guia-preview-img");
+  const guiaEmpty = $("#guia-preview-empty");
+  if (guiaImg && guiaEmpty) {
+    if (c.guiaTallesImg) {
+      guiaImg.src = c.guiaTallesImg;
+      guiaImg.style.display = "";
+      guiaEmpty.style.display = "none";
+    } else {
+      guiaImg.style.display = "none";
+      guiaEmpty.style.display = "";
+    }
+  }
+  const guiaNota = $("#cfg-guia-nota");
+  if (guiaNota) guiaNota.value = c.guiaTallesNota || "";
 }
 
 function linkColorPair(colorId, hexId) {
@@ -111,6 +127,44 @@ export function initSettingsEvents() {
     toast('Banner quitado. Tocá "Guardar apariencia" para publicarlo.');
   });
 
+  const guiaInput = $("#cfg-guia-input");
+  if (guiaInput) {
+    guiaInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const url = await uploadImageFile(file, { maxDim: 1400, mime: "image/jpeg", quality: 0.88 });
+        state.config.guiaTallesImg = url;
+        renderConfig();
+        toast('Imagen de guía de talles subida. Tocá "Guardar guía de talles" para publicarla.');
+      } catch (err) {
+        toast("No se pudo subir la imagen de guía de talles: " + (err.message || ""), true);
+      }
+    });
+  }
+
+  const guiaReset = $("#cfg-guia-reset");
+  if (guiaReset) {
+    guiaReset.addEventListener("click", () => {
+      state.config.guiaTallesImg = "";
+      renderConfig();
+      toast('Imagen quitada (se usará la tabla orientativa). Tocá "Guardar guía de talles".');
+    });
+  }
+
+  const saveGuiaBtn = $("#save-guia-btn");
+  if (saveGuiaBtn) {
+    saveGuiaBtn.addEventListener("click", async () => {
+      const nextConfig = {
+        ...state.config,
+        guiaTallesImg: state.config.guiaTallesImg || "",
+        guiaTallesNota: ($("#cfg-guia-nota") ? $("#cfg-guia-nota").value.trim() : "")
+      };
+      await saveConfigApi(nextConfig, "Guía de talles guardada ✓");
+      renderConfig();
+    });
+  }
+
   $("#save-apariencia-btn").addEventListener("click", async () => {
     const nextConfig = {
       ...state.config,
@@ -123,4 +177,31 @@ export function initSettingsEvents() {
     await saveConfigApi(nextConfig, "Apariencia guardada ✓");
     renderConfig();
   });
+
+  const backupBtn = $("#download-backup-btn");
+  if (backupBtn) {
+    backupBtn.addEventListener("click", async () => {
+      backupBtn.disabled = true;
+      backupBtn.textContent = "Generando respaldo…";
+      try {
+        const backup = await callAdminApi("/api/export-backup", {});
+        const dateTag = new Date().toISOString().slice(0, 10);
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `uniformar-backup-${dateTag}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        toast("Copia de seguridad descargada ✓");
+      } catch (err) {
+        toast(err.message || "No se pudo descargar el respaldo", true, true);
+      } finally {
+        backupBtn.disabled = false;
+        backupBtn.textContent = "⬇ Descargar copia de seguridad (.json)";
+      }
+    });
+  }
 }

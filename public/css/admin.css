@@ -768,3 +768,29 @@ body.admin-body {
   .rep-bar-row { grid-template-columns: 48px 1fr; }
   .rep-bar-val { grid-column: 1 / -1; text-align: left; margin-top: -6px; }
 }
+
+/* Botón compartir producto en Despacho */
+.quick-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.qd-share-btn {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--color-gray-200);
+  background: var(--color-gray-50);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  transition: all var(--transition-fast);
+}
+.qd-share-btn:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+}

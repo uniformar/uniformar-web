@@ -12,6 +12,31 @@ import {
 } from "../shared/stock.js";
 import { storeState, resetFiltersState } from "./state.js";
 
+const COLOR_SWATCH_HEX = {
+  negro: "#1C1F24",
+  blanco: "#FFFFFF",
+  azul: "#05396C",
+  celeste: "#6EC1E4",
+  turquesa: "#1FA6A0",
+  verde: "#2E7D5B",
+  rosa: "#E57AA8",
+  violeta: "#7B5EA7",
+  bordo: "#7A1F2B",
+  rojo: "#C0392B",
+  gris: "#8B95A1",
+  beige: "#C8B398",
+  amarillo: "#E3B83B",
+  naranja: "#E07A38",
+  estampado: "conic-gradient(#05396C, #E57AA8, #2E7D5B, #E3B83B, #05396C)",
+  otro: "#94A3B8"
+};
+
+function getColorSwatchBg(label, fallbackHex) {
+  const key = norm(label);
+  if (COLOR_SWATCH_HEX[key]) return COLOR_SWATCH_HEX[key];
+  return fallbackHex || "#94A3B8";
+}
+
 function matchesSearch(p, q) {
   if (!q) return true;
   const hay = norm(
@@ -42,32 +67,42 @@ function fillSelect(sel, values, placeholder, selectedValue = "") {
       .join("");
 }
 
-export function buildFilterOptions() {
+function getAvailableCategories(pool) {
+  const activasConfiguradas = (storeState.categorias || []).filter((c) => c.activo !== false && c.nombre);
+  if (activasConfiguradas.length) {
+    const nombresConProductos = new Set(pool.map((p) => p.categoria).filter(Boolean));
+    return activasConfiguradas.map((c) => c.nombre).filter((n) => nombresConProductos.has(n));
+  }
+  return [...new Set(pool.map((p) => p.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+}
+
+function getAvailableColors(pool) {
+  const map = new Map();
+  pool.forEach((p) => {
+    const label = p.colorGrupo || p.color;
+    if (!label) return;
+    if (!map.has(label)) {
+      map.set(label, { label, hex: getColorSwatchBg(label, p.colorHex), count: 0 });
+    }
+    map.get(label).count += 1;
+  });
+  return [...map.values()].sort((a, b) => a.label.localeCompare(b.label, "es"));
+}
+
+export function buildFilterOptions(onChange) {
   const f = storeState.filters;
   const pool = storeState.products.filter((p) => f.incluirAgotados || totalStock(p) > 0);
 
-  const colores = new Set();
   const telas = new Set();
   let anyOffers = false;
 
   pool.forEach((p) => {
-    const colorLabel = p.colorGrupo || p.color;
-    if (colorLabel) colores.add(colorLabel);
     if (p.tela) telas.add(p.tela);
     if (hasOffer(p)) anyOffers = true;
   });
 
-  let cats;
-  const activasConfiguradas = (storeState.categorias || []).filter((c) => c.activo !== false && c.nombre);
-  if (activasConfiguradas.length) {
-    const nombresConProductos = new Set(pool.map((p) => p.categoria).filter(Boolean));
-    cats = activasConfiguradas.map((c) => c.nombre).filter((n) => nombresConProductos.has(n));
-  } else {
-    cats = [...new Set(pool.map((p) => p.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
-  }
-
+  const cats = getAvailableCategories(pool);
   fillSelect($("#f-categoria"), cats, "Todas las categorías", f.cat);
-  fillSelect($("#f-color"), [...colores].sort((a, b) => a.localeCompare(b, "es")), "Todos los colores", f.color);
 
   const telaSel = $("#f-tela");
   if (telaSel) {
@@ -81,6 +116,75 @@ export function buildFilterOptions() {
     offerChip.classList.toggle("hidden", !anyOffers);
     offerChip.classList.toggle("active", !!f.soloOfertas);
   }
+
+  if (typeof onChange === "function") {
+    renderCategoryTabs(onChange);
+    renderColorSwatches(onChange);
+  }
+}
+
+export function renderCategoryTabs(onChange) {
+  const cont = $("#cat-tabs-row");
+  if (!cont) return;
+
+  const f = storeState.filters;
+  const pool = storeState.products.filter((p) => f.incluirAgotados || totalStock(p) > 0);
+  const cats = getAvailableCategories(pool);
+
+  if (cats.length <= 1) {
+    cont.classList.add("hidden");
+    cont.innerHTML = "";
+    return;
+  }
+
+  cont.classList.remove("hidden");
+  cont.innerHTML = `
+    <button class="cat-tab ${!f.cat ? "active" : ""}" data-cat-tab="" type="button">Todas</button>
+    ${cats.map((c) => `
+      <button class="cat-tab ${f.cat === c ? "active" : ""}" data-cat-tab="${escAttr(c)}" type="button">${escHtml(c)}</button>`).join("")}`;
+
+  $$("[data-cat-tab]", cont).forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const val = btn.getAttribute("data-cat-tab");
+      storeState.filters.cat = storeState.filters.cat === val ? "" : val;
+      onChange(true);
+    })
+  );
+}
+
+export function renderColorSwatches(onChange) {
+  const wrap = $("#color-swatches-filter");
+  if (!wrap) return;
+
+  const f = storeState.filters;
+  const pool = storeState.products.filter((p) => f.incluirAgotados || totalStock(p) > 0);
+  const colors = getAvailableColors(pool);
+
+  if (!colors.length) {
+    wrap.classList.add("hidden");
+    wrap.innerHTML = "";
+    return;
+  }
+
+  wrap.classList.remove("hidden");
+  wrap.innerHTML = `
+    <span class="color-filter-label">Color:</span>
+    <div class="color-filter-pills">
+      <button type="button" class="color-pill ${!f.color ? "active" : ""}" data-color-pill="">Todos</button>
+      ${colors.map((c) => `
+        <button type="button" class="color-pill ${norm(f.color) === norm(c.label) ? "active" : ""}" data-color-pill="${escAttr(c.label)}">
+          <span class="color-pill-dot" style="background:${escAttr(c.hex)}"></span>
+          <span>${escHtml(c.label)}</span>
+        </button>`).join("")}
+    </div>`;
+
+  $$("[data-color-pill]", wrap).forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const val = btn.getAttribute("data-color-pill");
+      storeState.filters.color = norm(storeState.filters.color) === norm(val) ? "" : val;
+      onChange(true);
+    })
+  );
 }
 
 export function renderSizeBar(onChange) {
@@ -173,7 +277,7 @@ export function renderActiveChips(onChange) {
       if (k === "soloOfertas" || k === "soloFavoritos" || k === "incluirAgotados") storeState.filters[k] = false;
       else storeState.filters[k] = "";
       syncInputsFromState();
-      if (k === "incluirAgotados") buildFilterOptions();
+      if (k === "incluirAgotados") buildFilterOptions(onChange);
       onChange(true);
     })
   );
@@ -183,7 +287,7 @@ export function renderActiveChips(onChange) {
     clearAll.addEventListener("click", () => {
       resetFiltersState();
       syncInputsFromState();
-      buildFilterOptions();
+      buildFilterOptions(onChange);
       onChange(true);
     });
   }
@@ -194,7 +298,6 @@ export function syncInputsFromState() {
   const setVal = (sel, v) => { const el = $(sel); if (el) el.value = v; };
   setVal("#f-search", f.q);
   setVal("#f-categoria", f.cat);
-  setVal("#f-color", f.color);
   setVal("#f-tela", f.tela);
   setVal("#f-orden", f.orden);
 
@@ -217,13 +320,14 @@ export function syncInputsFromState() {
   if (oosToggle) oosToggle.checked = !!f.incluirAgotados;
 
   const secondaryCount = [
-    f.cat,
     f.color,
     f.tela,
+    f.orden !== "orden" ? f.orden : "",
     f.soloOfertas ? "1" : "",
     f.soloFavoritos ? "1" : "",
     f.incluirAgotados ? "1" : ""
   ].filter(Boolean).length;
+
   const badge = $("#filters-active-count");
   if (badge) {
     badge.textContent = secondaryCount ? String(secondaryCount) : "";
@@ -254,7 +358,6 @@ export function hydrateFiltersFromUrl() {
 
   const rawTalle = params.get("talle");
   if (rawTalle) {
-    // Unifica automáticamente ?talle=XXL a 2XL (y XXXL a 3XL)
     const canon = canonicalTalle(rawTalle);
     const allSz = new Set();
     storeState.products.forEach((p) => allTalles(p).forEach((t) => allSz.add(t)));
@@ -263,14 +366,15 @@ export function hydrateFiltersFromUrl() {
 
   const rawCat = params.get("cat") || params.get("categoria");
   if (rawCat) {
-    const opts = [...$("#f-categoria").options].map((o) => o.value).filter(Boolean);
-    f.cat = findMatchingOption(opts, rawCat);
+    const pool = storeState.products.filter((p) => f.incluirAgotados || totalStock(p) > 0);
+    f.cat = findMatchingOption(getAvailableCategories(pool), rawCat);
   }
 
   const rawColor = params.get("color");
   if (rawColor) {
-    const opts = [...$("#f-color").options].map((o) => o.value).filter(Boolean);
-    f.color = findMatchingOption(opts, rawColor);
+    const pool = storeState.products.filter((p) => f.incluirAgotados || totalStock(p) > 0);
+    const colors = getAvailableColors(pool).map((c) => c.label);
+    f.color = findMatchingOption(colors, rawColor);
   }
 
   const rawTela = params.get("tela");
@@ -338,7 +442,7 @@ export function computeFilteredProducts() {
   } else if (f.orden === "precio-desc") {
     list.sort((a, b) => stockPriority(a) - stockPriority(b) || minPrice(b, f.talle) - minPrice(a, f.talle));
   } else if (f.orden === "nuevos") {
-    list.sort((a, b) => stockPriority(a) - stockPriority(b) || new Date(b.creadoEn || 0) - new Date(a.creadoEn || 0));
+    list.sort((a, b) => stockPriority(a) - stockPriority(b) || (b.nuevo ? 1 : 0) - (a.nuevo ? 1 : 0) || new Date(b.creadoEn || 0) - new Date(a.creadoEn || 0));
   } else if (f.incluirAgotados) {
     list.sort((a, b) => stockPriority(a) - stockPriority(b));
   }
@@ -358,11 +462,50 @@ export function renderResultsHeader() {
   el.textContent = n === 1
     ? `1 modelo ${f.incluirAgotados ? "encontrado" : "disponible"}${talleTxt}`
     : `${n} modelos ${stockTxt}${talleTxt}`;
+}
 
-  const shareSearchBtn = $("#share-search-btn");
-  if (shareSearchBtn) {
-    shareSearchBtn.textContent = f.talle ? `Copiar link Talle ${f.talle}` : "Copiar link";
-  }
+export function initSmartStickyBar() {
+  const bar = $("#catalog-sticky-bar");
+  const waFloat = $("#wa-float");
+  if (!bar) return;
+
+  let lastY = window.scrollY || 0;
+  let ticking = false;
+
+  const update = () => {
+    ticking = false;
+    const y = window.scrollY || 0;
+    const isMobile = window.innerWidth <= 860;
+    const drawerOpen = $("#filters-drawer")?.classList.contains("open");
+    const searchFocused = document.activeElement === $("#f-search");
+    const hasSearchText = !!($("#f-search")?.value || "").trim();
+
+    if (waFloat) {
+      waFloat.classList.toggle("is-visible", !isMobile || y > 220);
+    }
+
+    if (!isMobile || drawerOpen || searchFocused || hasSearchText) {
+      bar.classList.remove("is-compact");
+      lastY = y;
+      return;
+    }
+
+    if (y > 180 && y > lastY + 8) {
+      bar.classList.add("is-compact");
+    } else if (y < lastY - 8 || y <= 140) {
+      bar.classList.remove("is-compact");
+    }
+    lastY = y;
+  };
+
+  window.addEventListener("scroll", () => {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(update);
+    }
+  }, { passive: true });
+  window.addEventListener("resize", update, { passive: true });
+  update();
 }
 
 export function initFilterEvents(onChange) {
@@ -393,7 +536,6 @@ export function initFilterEvents(onChange) {
     });
   };
   bindSelect("#f-categoria", "cat");
-  bindSelect("#f-color", "color");
   bindSelect("#f-tela", "tela");
   bindSelect("#f-orden", "orden");
 
@@ -417,7 +559,7 @@ export function initFilterEvents(onChange) {
   if (oosToggle) {
     oosToggle.addEventListener("change", () => {
       storeState.filters.incluirAgotados = oosToggle.checked;
-      buildFilterOptions();
+      buildFilterOptions(onChange);
       onChange(true);
     });
   }
@@ -428,6 +570,7 @@ export function initFilterEvents(onChange) {
     filtersToggle.addEventListener("click", () => {
       const open = filtersPanel.classList.toggle("open");
       filtersToggle.setAttribute("aria-expanded", String(open));
+      if (open) $("#catalog-sticky-bar")?.classList.remove("is-compact");
     });
   }
 
@@ -436,6 +579,17 @@ export function initFilterEvents(onChange) {
     shareSearchBtn.addEventListener("click", async () => {
       const url = location.href;
       const t = storeState.filters.talle;
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: t ? `Talle ${t} · ${storeState.config.nombreTienda || "UniformAR"}` : (storeState.config.nombreTienda || "UniformAR"),
+            url
+          });
+          return;
+        } catch (e) {
+          if (e && e.name === "AbortError") return;
+        }
+      }
       try {
         await navigator.clipboard.writeText(url);
         toast(t ? `Link de talle ${t} copiado ✓` : "Link del catálogo copiado ✓");

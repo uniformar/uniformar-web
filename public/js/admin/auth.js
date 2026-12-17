@@ -3,6 +3,12 @@ import { apiPost } from "../shared/api.js";
 import { state } from "./state.js";
 
 const SESSION_KEY = "uniformar_admin_pw";
+const LOCAL_KEY = "uniformar_admin_pw_saved";
+
+export function clearStoredAuth() {
+  sessionStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(LOCAL_KEY);
+}
 
 export function initAuth(onAuthenticated) {
   function showApp() {
@@ -13,12 +19,15 @@ export function initAuth(onAuthenticated) {
 
   async function tryLogin() {
     const pass = $("#login-pass").value;
+    const remember = $("#login-remember") ? $("#login-remember").checked : true;
     $("#login-error").textContent = "";
     try {
       const data = await apiPost("/api/check-password", { password: pass });
       if (data.ok) {
         state.pw = pass;
-        sessionStorage.setItem(SESSION_KEY, pass);
+        clearStoredAuth();
+        if (remember) localStorage.setItem(LOCAL_KEY, pass);
+        else sessionStorage.setItem(SESSION_KEY, pass);
         showApp();
       } else {
         $("#login-error").textContent = data.error || "Contraseña incorrecta.";
@@ -33,11 +42,11 @@ export function initAuth(onAuthenticated) {
     if (e.key === "Enter") tryLogin();
   });
   $("#logout-btn").addEventListener("click", () => {
-    sessionStorage.removeItem(SESSION_KEY);
+    clearStoredAuth();
     location.reload();
   });
 
-  const savedPw = sessionStorage.getItem(SESSION_KEY);
+  const savedPw = localStorage.getItem(LOCAL_KEY) || sessionStorage.getItem(SESSION_KEY);
   if (savedPw) {
     state.pw = savedPw;
     showApp();
