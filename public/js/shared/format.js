@@ -178,3 +178,11 @@ export function formatDateTime(fechaISO) {
 export function formatDate(fechaISO) {
   return new Date(fechaISO).toLocaleDateString("es-AR");
 }
+
+export function cleanTitle(name) {
+  return String(name || "")
+    .replace(/\(\s+/g, "(")
+    .replace(/\s+\)/g, ")")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}

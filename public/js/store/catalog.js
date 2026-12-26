@@ -1,4 +1,4 @@
-import { fmt, escHtml, escAttr, canonicalTalle, waLink } from "../shared/format.js";
+import { fmt, escHtml, escAttr, canonicalTalle, waLink, cleanTitle } from "../shared/format.js";
 import { $, $$ } from "../shared/ui.js";
 import {
   totalStock,
@@ -73,7 +73,7 @@ function cardHtml(p) {
         <span class="cat">${escHtml(p.categoria || "Uniforme")}</span>
         ${p.tela ? `<span class="tela-tag">${escHtml(p.tela)}</span>` : ""}
       </div>
-      <h3 class="product-card__title">${escHtml(p.nombre)}</h3>
+      <h3 class="product-card__title">${escHtml(cleanTitle(p.nombre))}</h3>
       ${p.color ? `
         <div class="product-card__color">
           <span class="swatch-dot" style="background:${escAttr(p.colorHex || "#05396C")}"></span>

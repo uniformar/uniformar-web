@@ -1615,3 +1615,70 @@ body.modal-open {
     transform: none;
   }
 }
+
+/* ==========================================================================
+   HOTFIX MOBILE — Corrección de desborde horizontal en Modal y encuadre foto
+   ========================================================================== */
+.modal.modal--product {
+  overflow-x: hidden;
+  width: 100%;
+}
+.modal-main-grid > *,
+.modal-gallery,
+.modal-body--product,
+.modal-body--product > *,
+.option-group,
+.sibling-list,
+.modal-related,
+.desc-rich {
+  min-width: 0;
+  max-width: 100%;
+}
+.modal-body--product h2 {
+  overflow-wrap: break-word;
+  word-break: break-word;
+  line-height: 1.2;
+}
+.desc-rich {
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+.sibling-list {
+  width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 780px) {
+  .modal-overlay {
+    padding: 10px;
+  }
+  .modal.modal--product {
+    max-height: 94vh;
+  }
+  .modal-gallery .main-img {
+    aspect-ratio: auto;
+    height: min(52vh, 430px);
+    background: #EEF2F6;
+  }
+  .modal-gallery .main-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
+  }
+  .modal-body--product h2 {
+    font-size: 1.3rem;
+    padding-right: 4px;
+  }
+  .modal-cta-row {
+    flex-direction: column;
+  }
+  .modal-cta-wa,
+  .modal-cta-cart {
+    flex: none;
+    width: 100%;
+  }
+  .option-head {
+    flex-wrap: wrap;
+  }
+}

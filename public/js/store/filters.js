@@ -73,7 +73,12 @@ function getAvailableCategories(pool) {
     const nombresConProductos = new Set(pool.map((p) => p.categoria).filter(Boolean));
     return activasConfiguradas.map((c) => c.nombre).filter((n) => nombresConProductos.has(n));
   }
-  return [...new Set(pool.map((p) => p.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+  const counts = new Map();
+  pool.forEach((p) => {
+    if (!p.categoria) return;
+    counts.set(p.categoria, (counts.get(p.categoria) || 0) + 1);
+  });
+  return [...counts.keys()].sort((a, b) => (counts.get(b) - counts.get(a)) || a.localeCompare(b, "es"));
 }
 
 function getAvailableColors(pool) {
@@ -435,6 +440,9 @@ export function computeFilteredProducts() {
     return ok ? 0 : 1;
   };
 
+  // En el orden por defecto, mostrar primero los productos con foto cargada
+  const photoPriority = (p) => (p.imagenes && p.imagenes.length > 0 ? 0 : 1);
+
   if (f.orden === "nombre") {
     list.sort((a, b) => stockPriority(a) - stockPriority(b) || (a.nombre || "").localeCompare(b.nombre || "", "es"));
   } else if (f.orden === "precio-asc") {
@@ -442,9 +450,9 @@ export function computeFilteredProducts() {
   } else if (f.orden === "precio-desc") {
     list.sort((a, b) => stockPriority(a) - stockPriority(b) || minPrice(b, f.talle) - minPrice(a, f.talle));
   } else if (f.orden === "nuevos") {
-    list.sort((a, b) => stockPriority(a) - stockPriority(b) || (b.nuevo ? 1 : 0) - (a.nuevo ? 1 : 0) || new Date(b.creadoEn || 0) - new Date(a.creadoEn || 0));
-  } else if (f.incluirAgotados) {
-    list.sort((a, b) => stockPriority(a) - stockPriority(b));
+    list.sort((a, b) => stockPriority(a) - stockPriority(b) || photoPriority(a) - photoPriority(b) || (b.nuevo ? 1 : 0) - (a.nuevo ? 1 : 0) || new Date(b.creadoEn || 0) - new Date(a.creadoEn || 0));
+  } else {
+    list.sort((a, b) => stockPriority(a) - stockPriority(b) || photoPriority(a) - photoPriority(b));
   }
 
   storeState.filtered = list;

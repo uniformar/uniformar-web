@@ -1,4 +1,4 @@
-import { fmt, escHtml, escAttr, waLink, sanitizeRichDescription, canonicalTalle } from "../shared/format.js";
+import { fmt, escHtml, escAttr, waLink, sanitizeRichDescription, canonicalTalle, cleanTitle } from "../shared/format.js";
 import { $, $$, toast } from "../shared/ui.js";
 import {
   getProductTalles,
@@ -308,7 +308,7 @@ export function renderProductModal(state) {
               <button type="button" class="related-card" data-open-related="${escAttr(r.id)}">
                 <span class="related-thumb">${rImg ? `<img src="${escAttr(rImg)}" alt="${escAttr(r.nombre)}" loading="lazy">` : "Sin foto"}</span>
                 <span class="related-info">
-                  <strong class="related-title">${escHtml(r.nombre)}</strong>
+                  <strong class="related-title">${escHtml(cleanTitle(r.nombre))}</strong>
                   <span class="related-sizes">${escHtml(rTalles)}</span>
                   <span class="related-price">${escHtml(priceRange(r, preciosOn))}</span>
                 </span>
@@ -348,7 +348,7 @@ export function renderProductModal(state) {
         <div class="modal-body modal-body--product">
           <div>
             <span class="cat">${escHtml(p.categoria || "")}${p.tela ? " · " + escHtml(p.tela) : ""}</span>
-            <h2 style="margin-top:4px;">${escHtml(p.nombre)}</h2>
+            <h2 style="margin-top:4px;">${escHtml(cleanTitle(p.nombre))}</h2>
             <div class="modal-price-row">
               <span class="price">${escHtml(priceShown)}</span>${precioAntHtml}
             </div>
